@@ -9,38 +9,47 @@ import type {
 } from '../api/schema';
 import { ApiError } from './ApiError';
 import type { CampaignRepository } from './CampaignRepository';
+import {
+  MOCK_DEMO_CAMPAIGN_NAMES,
+  MOCK_DEMO_CHARACTER,
+  MOCK_DEMO_CREATED_AT,
+  MOCK_DEMO_IDS,
+  MOCK_DEMO_OTHER_GAME_MASTER,
+  MOCK_DEMO_UPDATED_AT,
+  MOCK_DEMO_USER,
+} from './mockDemoData';
 
 const MOCK_DELAY_MS = 150;
 
 const MOCK_GM: UserPublic = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'RolePlayMaster',
+  id: MOCK_DEMO_USER.id,
+  username: MOCK_DEMO_USER.username,
 };
 
 const initialCampaigns: CampaignView[] = [
   {
     viewerRole: 'gm',
-    id: '00000000-0000-4000-8000-000000000011',
-    name: 'La Mine perdue',
+    id: MOCK_DEMO_IDS.gameMasterCampaign,
+    name: MOCK_DEMO_CAMPAIGN_NAMES.gameMaster,
     description: 'Une campagne pour aventuriers débutants.',
     gm: MOCK_GM,
     playerCount: 2,
     invitation: {
       code: '7KQ2M-9XMAT',
       url: 'http://localhost:5173/rejoindre#7KQ2M-9XMAT',
-      createdAt: '2026-11-02T18:15:00Z',
+      createdAt: MOCK_DEMO_CREATED_AT,
     },
-    createdAt: '2026-11-02T18:15:00Z',
+    createdAt: MOCK_DEMO_CREATED_AT,
   } satisfies CampaignGmView,
   {
     viewerRole: 'player',
-    id: '00000000-0000-4000-8000-000000000012',
-    name: 'Les Brumes du Nord',
+    id: MOCK_DEMO_IDS.playerCampaign,
+    name: MOCK_DEMO_CAMPAIGN_NAMES.player,
     description: 'Une expédition au-delà des montagnes.',
-    gm: MOCK_GM,
+    gm: MOCK_DEMO_OTHER_GAME_MASTER,
     playerCount: 4,
-    myCharacter: null,
-    createdAt: '2026-11-03T10:00:00Z',
+    myCharacter: MOCK_DEMO_CHARACTER,
+    createdAt: MOCK_DEMO_UPDATED_AT,
   } satisfies CampaignPlayerView,
 ];
 

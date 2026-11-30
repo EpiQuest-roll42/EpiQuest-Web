@@ -1,13 +1,9 @@
 import type { CurrentUser } from '../api/schema';
+import { MOCK_DEMO_USER } from './mockDemoData';
 
 export const MOCK_USER_PASSWORD = 'SuperSecurePassword123!';
 
-export const MOCK_USER: CurrentUser = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'RolePlayMaster',
-  email: 'roleplaymaster@example.test',
-  createdAt: '2026-11-02T18:15:00Z',
-};
+export const MOCK_USER: CurrentUser = MOCK_DEMO_USER;
 
 export interface MockUserAccount {
   user: CurrentUser;
