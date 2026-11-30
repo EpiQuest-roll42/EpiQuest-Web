@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+dist
+docs/*.pdf
+.claude/**
+apps/web/src/models/api/schema.d.ts

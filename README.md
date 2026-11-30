@@ -31,7 +31,7 @@
 
 - **Personnages** : assistant de création pas à pas, fiche interactive, niveaux 1 à 5 et montée de niveau, export PDF.
 - **Dés** : notation complète (`2d6+3`, `4d6kh3`, avantage, dés explosifs, relances), jets calculés côté serveur, jets publics, privés ou cachés, probabilités.
-- **Cartes** : grille carrée ou hexagonale, calques, murs et portes, brouillard de guerre selon la ligne de vue, mesures et gabarits.
+- **Cartes** : grille carrée ou hexagonale, calques, murs et portes (sur grille carrée), brouillard de guerre selon la ligne de vue, mesures et gabarits.
 - **Bestiaire et rencontres** : bestiaire du SRD, constructeur de rencontres avec calcul de la difficulté.
 - **Combat assisté** : le produit applique les règles, le MJ garde la main pour ajouter un effet, modifier ou annuler.
 - **Deux vues synchronisées** : la vue joueurs n'affiche que ce que les personnages voient et ne reçoit jamais d'information cachée.
@@ -45,22 +45,23 @@ _À ajouter au fil des phases : vue MJ, vue joueurs, assistant de création._
 
 Le projet suit une architecture **MVVM** côté clients, avec un serveur qui fait autorité.
 
-| Partie | Technologie | Rôle |
-| --- | --- | --- |
-| `apps/api` | NestJS, TypeScript, PostgreSQL, TypeORM | API REST documentée par Swagger, gateway WebSocket, projection des données par spectateur |
-| `apps/web` | React, TypeScript, TanStack Query | Vue MJ et vue joueurs |
-| `packages/rules-engine` | TypeScript pur | Moteur de règles et de dés, partagé par l'API et le web |
+| Partie                  | Technologie                             | Rôle                                                                                                                           |
+| ----------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`              | NestJS, TypeScript, PostgreSQL, TypeORM | API REST documentée par Swagger, gateway WebSocket, projection des données par spectateur                                      |
+| `apps/web`              | React, TypeScript, TanStack Query       | Vue MJ et vue joueurs                                                                                                          |
+| `packages/rules-engine` | TypeScript pur                          | Moteur de règles et de dés, partagé par l'API et le web                                                                        |
+| `packages/api-contract` | OpenAPI 3.0.3                           | Contrat de l'API (`openapi.yaml`), source de vérité pour l'API, le web et le mobile ([ADR 0008](docs/ADR/0008-contrat-api.md)) |
 
-Les choix techniques sont expliqués dans le [journal des décisions d'architecture](docs/adr/).
+Les choix techniques sont expliqués dans le [journal des décisions d'architecture](docs/ADR/).
 
 ## Prérequis
 
-| Outil | Version | Installation |
-| --- | --- | --- |
-| Git | récente | https://git-scm.com |
-| Docker et Docker Compose | récente | https://docs.docker.com/get-docker/ |
-| Node.js | voir [`.nvmrc`](.nvmrc) | https://nodejs.org |
-| pnpm | voir le champ `packageManager` du `package.json` | `corepack enable` |
+| Outil                    | Version                                          | Installation                        |
+| ------------------------ | ------------------------------------------------ | ----------------------------------- |
+| Git                      | récente                                          | https://git-scm.com                 |
+| Docker et Docker Compose | récente                                          | https://docs.docker.com/get-docker/ |
+| Node.js                  | voir [`.nvmrc`](.nvmrc)                          | https://nodejs.org                  |
+| pnpm                     | voir le champ `packageManager` du `package.json` | `corepack enable`                   |
 
 ## Installation
 
@@ -70,6 +71,8 @@ cd EpiQuest-Web
 cp .env.example .env
 pnpm install
 ```
+
+Ouvrez ensuite `.env` et renseignez au moins `POSTGRES_PASSWORD` : sans lui, `docker compose` refuse de démarrer. Les autres valeurs peuvent être choisies librement en local, car l'utilisateur et la base PostgreSQL sont créés par le conteneur au premier démarrage.
 
 Le fichier `.env` contient la configuration locale. Il n'est jamais commité : seul `.env.example`, sans valeur secrète, est versionné. Chaque variable y est décrite.
 
@@ -81,30 +84,50 @@ Le fichier `.env` contient la configuration locale. Il n'est jamais commité : s
 docker compose up
 ```
 
-Cette commande démarre PostgreSQL, l'API et le web, applique les migrations, importe le SRD et charge la campagne de démonstration.
+Cette commande démarre PostgreSQL puis Adminer, une fois la base prête.
 
-| Service | Adresse |
-| --- | --- |
-| Application web | http://localhost:5173 |
-| API | http://localhost:3000 |
-| Documentation Swagger | http://localhost:3000/api/docs |
-| Adminer (base de données) | http://localhost:8080 |
+| Service                   | Adresse                        | Disponible                                                                   |
+| ------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| PostgreSQL                | `localhost:5432`               | Oui                                                                          |
+| Adminer (base de données) | http://localhost:8080          | Oui                                                                          |
+| API                       | http://localhost:3000          | À venir ([P2-01](https://github.com/EpiQuest-roll42/EpiQuest-Web/issues/19)) |
+| Documentation Swagger     | http://localhost:3000/api/docs | À venir ([P2-01](https://github.com/EpiQuest-roll42/EpiQuest-Web/issues/19)) |
+| Application web           | http://localhost:5173          | Oui, avec des données simulées (voir « En développement »)                   |
 
-_Les ports sont à confirmer lors de la mise en place du Docker Compose (tâche P1-04)._
+Les ports de PostgreSQL et d'Adminer se changent dans `.env` (`DB_PORT`, `ADMINER_PORT`) si ceux par défaut sont déjà pris. Les services n'écoutent que sur votre machine (`127.0.0.1`) : ils ne sont pas joignables depuis le réseau.
+
+Pour vous connecter à Adminer, choisissez le système **PostgreSQL**, le serveur **`db`** (et non `localhost` : c'est le nom du service dans le réseau Docker) et les identifiants de votre `.env`.
+
+### Arrêter et réinitialiser
+
+```bash
+docker compose down     # arrête les services, les données sont conservées
+docker compose down -v  # arrête les services et EFFACE la base
+```
+
+Les variables `POSTGRES_*` ne sont lues qu'au premier démarrage, quand la base est vide. Si vous les modifiez ensuite, elles n'ont aucun effet : il faut réinitialiser avec `docker compose down -v`, ce qui supprime toutes les données locales.
 
 ### En développement
 
 ```bash
 docker compose up db    # la base seule
-pnpm dev                # API et web avec rechargement automatique
+pnpm --filter @lanterne/web dev   # application web, avec des données simulées
 ```
+
+L'application web fonctionne sans API : en développement, elle utilise des données simulées. Pour la brancher sur l'API réelle, renseignez `VITE_API_MODE=http` et `VITE_API_BASE_URL` dans `.env` (voir [l'architecture du web](docs/technique/architecture-web.md)). Une commande `pnpm dev` qui lance l'API et le web ensemble arrivera avec l'API (P2).
 
 ## Tests
 
 ```bash
 pnpm test               # tous les tests du dépôt, en une seule commande
-pnpm lint               # lint et formatage
+pnpm lint               # ESLint sur tous les paquets
+pnpm typecheck          # vérification des types TypeScript
+pnpm format:check       # vérifie le formatage Prettier (utilisé par la CI)
+pnpm format             # corrige le formatage Prettier
+pnpm build              # compile tous les paquets
 ```
+
+Ces commandes passent par Turborepo (sauf Prettier, lancé directement à la racine) : les paquets sont traités dans l'ordre de leurs dépendances, et un paquet qui n'a pas changé est repris depuis le cache.
 
 Les tests couvrent notamment l'analyseur de dés (y compris la distribution statistique), le moteur de règles, la ligne de vue, le brouillard de guerre, les rencontres, la résolution des combats et le filtrage des données envoyées à la vue joueurs.
 
@@ -122,32 +145,40 @@ pnpm --filter rules-engine test
 │   ├── api/              # serveur NestJS
 │   └── web/              # application React
 ├── packages/
+│   ├── api-contract/     # contrat OpenAPI de l'API (openapi.yaml)
 │   └── rules-engine/     # moteur de règles et de dés
 ├── docs/                 # documentation utilisateur et technique, ADR
 ├── .github/              # CI, modèles d'issue et de pull request
-├── docker-compose.yml
+├── .env.example          # variables locales à copier en .env
+├── compose.yaml          # services Docker : PostgreSQL et Adminer
 └── turbo.json
 ```
 
 ## Contribuer
 
-Le déroulé complet est dans [`CONTRIBUTING.md`](CONTRIBUTING.md). En résumé :
+Vous découvrez le dépôt ? Commencez par le guide [Par où commencer](docs/par-ou-commencer.md). Le déroulé complet est dans [`CONTRIBUTING.md`](CONTRIBUTING.md). En résumé :
 
 1. Prendre une issue dans le [Project](https://github.com/orgs/EpiQuest-roll42/projects) et s'y assigner.
-2. Créer une branche `feat/<n° issue>-<sujet>` ou `fix/<n° issue>-<sujet>`.
+2. Créer depuis `dev` une branche `<type>/<n° issue>-<sujet>` (exemple : `feat/12-parseur-de-des`).
 3. Committer au format [Conventional Commits](https://www.conventionalcommits.org/fr/) (`feat(api): …`, `fix(web): …`).
-4. Ouvrir une pull request reliée à l'issue ; elle est relue par un autre membre avant le merge, et la CI doit être verte.
+4. Ouvrir une pull request vers `dev`, reliée à l'issue ; elle est relue par un autre membre avant le merge, et la CI doit être verte.
+
+`main` ne reçoit que les versions publiées, taguées selon le versionnage sémantique ; leur contenu est décrit dans le [`CHANGELOG.md`](CHANGELOG.md). La participation au projet est encadrée par le [code de conduite](CODE_OF_CONDUCT.md).
 
 Les issues marquées `good first issue` sont un bon point de départ.
 
 ## Documentation
 
-| Document | Contenu |
-| --- | --- |
-| [`docs/adr/`](docs/adr/) | Journal des décisions d'architecture |
-| `docs/utilisateur/` | Guides du MJ et du joueur, aide-mémoire des dés, FAQ (_à venir_) |
-| `docs/technique/` | Architecture, modèle de données, moteur de règles, synchronisation, exploitation (_à venir_) |
-| Swagger | Documentation de l'API, servie par l'API sur `/api/docs` |
+| Document                                                                   | Contenu                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/par-ou-commencer.md`](docs/par-ou-commencer.md)                     | Guide pour découvrir le dépôt : ordre de lecture, où trouver quoi, contrat d'API, pièges fréquents, vocabulaire                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| [`docs/ADR/`](docs/ADR/)                                                   | Journal des décisions d'architecture                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| [`docs/charte-graphique.pdf`](docs/charte-graphique.pdf)                   | Mini charte graphique (2 pages) : logo, palettes claire et « table de jeu », typographies, couples de contraste autorisés, composants                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| [`docs/accessibilite/`](docs/accessibilite/README.md)                      | Vérifications d'accessibilité (WCAG 2.2 AA) : tests automatiques, protocole des vérifications manuelles, résultats, limites connues, ébauche de déclaration d'accessibilité                                                                                                                                                                                                                                                                                                                                                                                            |
+| `docs/utilisateur/`                                                        | Guides du MJ et du joueur, aide-mémoire des dés, FAQ (_à venir_)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| [`docs/technique/`](docs/technique/)                                       | Documentation technique : [architecture du web](docs/technique/architecture-web.md) (MVVM, dossiers, données simulées, ajouter un écran), [composants](docs/technique/composants.md) (bouton, champ, pion), [thème](docs/technique/theme.md) (palettes, contrastes, typographie), [notation des dés](docs/technique/notation-des-des.md) (grammaire, limites, erreurs, probabilités), [format des règles](docs/technique/format-des-regles.md) (actions, effets, vocabulaire du moteur) ; architecture, modèle de données, synchronisation et exploitation (_à venir_) |
+| [`packages/api-contract/openapi.yaml`](packages/api-contract/openapi.yaml) | Contrat de l'API, écrit avant le code ; il fait foi en cas d'écart avec l'implémentation                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Swagger                                                                    | Documentation de l'API, servie par l'API sur `/api/docs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ## Accessibilité
 
@@ -155,24 +186,31 @@ Lanterne vise le niveau **AA des WCAG 2.2** : navigation complète au clavier, c
 
 ## Usage de l'IA
 
-Conformément au sujet, l'équipe déclare ici les outils d'IA utilisés :
+Conformément au sujet (bloc 03-D), l'équipe déclare ici les outils d'IA utilisés et pour quoi.
 
-| Outil | Usage |
-| --- | --- |
-| Claude (Anthropic) | Conseil d'architecture, découpage des tâches, revue de code, rédaction de documentation (README, ADR). Le code applicatif est écrit par l'équipe ; les règles suivies par l'assistant sont dans [`CLAUDE.md`](CLAUDE.md). |
+| Domaine       | Outil                                                           | Usage                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Code          | Claude (Anthropic) et Copilot (GitHub Copilot SDK dans VS Code) | Claude : conseil d'architecture, découpage des tâches et revue des pull requests. Copilot : assistance à l'implémentation et aux corrections de l'application web, notamment le routage, la gestion du focus et les ViewModels de navigation ; changements relus et testés par l'équipe. Les exceptions antérieures sont les corrections de l'en-tête du contrat OpenAPI, de son `package.json` et de la configuration Redocly (#9), la transcription en YAML, dans `openapi.yaml`, des tableaux de routes et de schémas conçus par l'équipe, et la transcription en CSS des valeurs de la charte graphique (`apps/web/src/theme/`, #75). |
+| Tests         | Claude (Anthropic)                                              | Suggestions de cas à tester lors des revues, et écriture de fichiers de test à la demande de l'équipe (à partir de #74, par exemple `apps/web/src/tests/documentTitle.test.tsx`), relus par elle. Le code testé est écrit par l'équipe.                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Documentation | Claude (Anthropic)                                              | Rédaction et relecture du README, du guide de contribution, des ADR, du CHANGELOG, du code de conduite et des descriptions de PR.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Visuels       | Claude (Anthropic)                                              | Dans Figma : dessin du symbole du logo, mise en page de la charte graphique, intégration du logo et des variables de couleur dans les maquettes. Revu et validé par l'équipe.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
-Chaque membre est responsable de ce qui est livré et peut expliquer n'importe quelle partie du code.
+Les règles suivies par l'assistant (conseil et relecture uniquement, pas de code applicatif) sont dans [`CLAUDE.md`](.claude/CLAUDE.md). Chaque membre complète ce tableau quand il utilise un nouvel outil ou un nouvel usage. Le code et les contenus produits avec une IA suivent les mêmes règles que le reste : tests, revue en pull request, sécurité, respect des licences. Chaque membre est responsable de ce qui est livré et peut expliquer n'importe quelle partie du code.
 
 ## Équipe
 
-| Membre | GitHub | Rôle |
-| --- | --- | --- |
-| Vivien | [@RainproDash](https://github.com/RainproDash) | Web, mobile, serveur |
-| Alexandre | [@ShireXela2](https://github.com/ShireXela2) | Mobile, serveur |
-| Killian | [@Krio18](https://github.com/Krio18) | Web, serveur |
+| Membre    | GitHub                                         | Rôle                 |
+| --------- | ---------------------------------------------- | -------------------- |
+| Vivien    | [@RainproDash](https://github.com/RainproDash) | Web, mobile, serveur |
+| Alexandre | [@ShireXela2](https://github.com/ShireXela2)   | Mobile, serveur      |
+| Killian   | [@Krio18](https://github.com/Krio18)           | Web, serveur         |
 
 ## Licence et attribution
+
+Le code, la documentation et les visuels originaux de ce dépôt sont publiés **tous droits réservés** pour consultation dans le cadre d'un projet pédagogique : voir [`LICENSE`](LICENSE). Le contenu issu du SRD 5.1 reste sous licence CC BY 4.0, et les dépendances sous leurs propres licences. Les mentions des ressources tierces (données de 5e-bits sous licence MIT, icônes Lucide) sont dans [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 Lanterne est un produit indépendant, compatible 5e édition. Il n'est ni affilié à Wizards of the Coast ni approuvé par cette société.
 
 This work includes material taken from the System Reference Document 5.1 ("SRD 5.1") by Wizards of the Coast LLC and available at https://dnd.wizards.com/resources/systems-reference-document. The SRD 5.1 is licensed under the Creative Commons Attribution 4.0 International License available at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+Modifié : converti en format structuré, unités converties au système métrique (voir l'[ADR 0009](docs/ADR/0009-unites-srd.md)).

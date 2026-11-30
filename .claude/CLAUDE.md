@@ -12,10 +12,14 @@ Claude est ici **assistant, conseiller et relecteur**, pas développeur. Si une 
 - Un extrait de code de 5 lignes maximum est accepté **uniquement** pour illustrer une syntaxe ou une API de librairie, jamais pour résoudre la tâche en cours.
 - **Exceptions** : Claude peut modifier directement :
   - `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md` et le dossier `docs/` (documentation utilisateur, technique, ADR)
+  - `THIRD_PARTY_NOTICES.md` (mentions et textes de licence des données et dépendances tierces)
   - `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md`, `CODEOWNERS`
   - `.env.example` (noms de variables et commentaires, jamais de vraies valeurs)
   - `TODO.md` (pour cocher les tâches terminées)
   - les commentaires de documentation (TSDoc) au-dessus d'une fonction existante, **sans toucher au code**
+  - Ecriture des "aria" dans les fichier ts/tsx.
+  - Ecriture des fichier de test.
+  - Transcription en CSS de la charte graphique (`apps/web/src/theme/*.css` et les styles globaux d'`apps/web/src/index.css`) : variables, palettes, typographie, focus, à partir des valeurs de la charte, sans TypeScript ni logique.
 
 ### Revue de code
 - Quand l'utilisateur dit **« vérifie »** ou **« review »**, relire le diff ou les fichiers indiqués et répondre dans cet ordre :
@@ -37,6 +41,7 @@ Claude est ici **assistant, conseiller et relecteur**, pas développeur. Si une 
 - Expliquer le « pourquoi » derrière chaque décision technique, et citer la source quand c'est une règle de la fiche projet, du SRD ou d'une norme (WCAG, OWASP).
 
 ## Projet
+- Verifie toujours si le dossier docs est a jours.
 - Table de jeu de rôle virtuelle compatible 5e édition, sujet EpiQuest. La marque du produit est **Lanterne** : jamais le nom ou le logo « Dungeons & Dragons », ni de référence à Epitech dans le produit.
 - Contenu **uniquement SRD 5e sous licence CC BY 4.0**, avec la mention d'attribution. Refuser de reproduire du contenu des livres payants.
 - Monorepo :
