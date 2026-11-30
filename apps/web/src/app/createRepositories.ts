@@ -6,7 +6,7 @@ import { createHttpSessionRepository } from '../models/repositories/httpSessionR
 const DEVELOPMENT_API_BASE_URL = 'http://localhost:3000/api/v1';
 
 async function createMockRepositories(): Promise<Repositories> {
-  const mockSessionMode = import.meta.env.VITE_MOCK_SESSION;
+  const mockSessionMode = import.meta.env.VITE_MOCK_SESSION || undefined;
   if (
     mockSessionMode !== undefined &&
     mockSessionMode !== 'authenticated' &&
@@ -26,7 +26,7 @@ async function createMockRepositories(): Promise<Repositories> {
 }
 
 export async function createRepositories(): Promise<Repositories> {
-  const mode = import.meta.env.VITE_API_MODE;
+  const mode = import.meta.env.VITE_API_MODE || undefined;
 
   if (mode === undefined || mode === 'mock') {
     if (!import.meta.env.DEV) {
