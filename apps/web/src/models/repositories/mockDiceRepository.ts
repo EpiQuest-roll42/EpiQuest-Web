@@ -11,6 +11,7 @@ import type {
 import { ApiError } from './ApiError';
 import type { DiceRepository } from './DiceRepository';
 import { createMockRollResult } from './mockDice';
+import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS, MOCK_DEMO_UPDATED_AT } from './mockDemoData';
 
 interface MockDiceState {
   rolls: Map<Id, RollResult>;
@@ -86,10 +87,31 @@ function validatePageParams(
   return { start, limit: pageLimit };
 }
 
+function createDemoRolls(): RollResult[] {
+  return [
+    createMockRollResult('1d20+2', {
+      id: MOCK_DEMO_IDS.characterRoll,
+      visibility: 'public',
+      character: { id: MOCK_DEMO_CHARACTER.id, name: MOCK_DEMO_CHARACTER.name },
+      campaignId: MOCK_DEMO_IDS.playerCampaign,
+      seed: 4,
+    }),
+    createMockRollResult('2d6+3', {
+      id: MOCK_DEMO_IDS.campaignRoll,
+      visibility: 'public',
+      campaignId: MOCK_DEMO_IDS.gameMasterCampaign,
+      seed: 8,
+    }),
+  ].map((roll) => ({ ...roll, createdAt: MOCK_DEMO_UPDATED_AT }));
+}
+
 export function createMockDiceRepository(): DiceRepository {
+  const demoRolls = createDemoRolls();
   const state: MockDiceState = {
-    rolls: new Map(),
-    nextId: 1,
+    rolls: new Map(
+      demoRolls.flatMap((roll) => (roll.id === null ? [] : [[roll.id, clone(roll)] as const])),
+    ),
+    nextId: 43,
   };
 
   return {

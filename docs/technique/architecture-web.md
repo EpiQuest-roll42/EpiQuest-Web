@@ -73,6 +73,8 @@ L'implémentation des repositories est choisie **à un seul endroit**, `src/app/
 
 Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockSessionRepository()`, `createMockSrdRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. Seuls Campaign et Session sont enregistrés dans `createRepositories` : les mocks Auth, User, Character, Dice, Map et SRD restent des factories indépendantes pour le moment.
 
+Les mocks incluent un scénario de démonstration fictif défini dans `src/models/repositories/mockDemoData.ts` : l’utilisateur connecté est GM de « La Mine perdue » et joueur dans « Les Brumes du Nord », où son personnage Mira référence les entrées SRD synthétiques. Cette dernière campagne contient aussi une carte « Le vieux phare » avec Mira et une créature, ainsi que des jets de dés prédéfinis. Les données restent en mémoire et chaque repository conserve son propre état.
+
 ## Routing
 
 Le routing utilise React Router 8 en mode « data » (ADR 0011). Les routes sont décrites dans `src/app/routes.tsx` (`appRoutes`), et le routeur est créé dans `src/app/App.tsx` : les tests créent ainsi leur propre routeur en mémoire à partir des mêmes routes.

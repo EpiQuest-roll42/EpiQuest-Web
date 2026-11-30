@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../models/repositories/ApiError';
 import { createMockMapRepository } from '../models/repositories/mockMapRepository';
+import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
 
-const campaignId = '00000000-0000-4000-8000-000000000011';
+const campaignId = MOCK_DEMO_IDS.gameMasterCampaign;
 
 async function createMap(repository = createMockMapRepository()) {
   const map = await repository.createMap(campaignId, {
@@ -13,6 +14,26 @@ async function createMap(repository = createMockMapRepository()) {
 }
 
 describe('createMockMapRepository', () => {
+  it('starts with a campaign map containing the synthetic character and creature tokens', async () => {
+    const repository = createMockMapRepository();
+
+    await expect(repository.listMaps(MOCK_DEMO_IDS.playerCampaign)).resolves.toMatchObject({
+      items: [{ id: MOCK_DEMO_IDS.map, name: 'Le vieux phare', active: true }],
+      nextCursor: null,
+    });
+    await expect(repository.getMap(MOCK_DEMO_IDS.map)).resolves.toMatchObject({
+      doors: [{ id: MOCK_DEMO_IDS.door, state: 'closed' }],
+      tokens: [
+        {
+          kind: 'character',
+          id: MOCK_DEMO_IDS.characterToken,
+          characterId: MOCK_DEMO_CHARACTER.id,
+        },
+        { kind: 'creature', id: MOCK_DEMO_IDS.creatureToken, displayName: 'Brute des brumes' },
+      ],
+    });
+  });
+
   it('creates campaign-scoped maps and returns independent copies', async () => {
     const repository = createMockMapRepository();
     const first = await repository.createMap(campaignId, {
