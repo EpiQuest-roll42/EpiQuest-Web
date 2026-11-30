@@ -1,15 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../models/repositories/ApiError';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
+import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
 
 describe('createMockCampaignRepository', () => {
   it('returns independent data copies', async () => {
     const repository = createMockCampaignRepository();
-    const campaign = await repository.get('00000000-0000-4000-8000-000000000011');
+    const campaign = await repository.get(MOCK_DEMO_IDS.gameMasterCampaign);
     campaign.name = 'Edited by a consumer';
 
-    const freshCampaign = await repository.get('00000000-0000-4000-8000-000000000011');
+    const freshCampaign = await repository.get(MOCK_DEMO_IDS.gameMasterCampaign);
     expect(freshCampaign.name).toBe('La Mine perdue');
+  });
+
+  it('links the player campaign to the synthetic character fixture', async () => {
+    const repository = createMockCampaignRepository();
+
+    await expect(repository.get(MOCK_DEMO_IDS.playerCampaign)).resolves.toMatchObject({
+      viewerRole: 'player',
+      myCharacter: MOCK_DEMO_CHARACTER,
+      gm: { id: MOCK_DEMO_IDS.otherGameMaster },
+    });
   });
 
   it('keeps state isolated between repository instances', async () => {

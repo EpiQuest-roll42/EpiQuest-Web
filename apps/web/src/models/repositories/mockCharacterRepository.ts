@@ -32,6 +32,13 @@ import type {
 import { ApiError } from './ApiError';
 import type { CharacterRepository } from './CharacterRepository';
 import { createMockRollResult } from './mockDice';
+import {
+  MOCK_DEMO_CAMPAIGN_NAMES,
+  MOCK_DEMO_CHARACTER,
+  MOCK_DEMO_CREATED_AT,
+  MOCK_DEMO_IDS,
+  MOCK_DEMO_UPDATED_AT,
+} from './mockDemoData';
 import { MOCK_USER } from './mockUserState';
 
 const OWNER: UserPublic = {
@@ -74,11 +81,25 @@ interface MockCharacterState {
 }
 
 function createState(): MockCharacterState {
+  const demoCharacter = completeCreation(
+    createDraftCharacter(MOCK_DEMO_CHARACTER.id, MOCK_DEMO_CHARACTER.name),
+  );
+  demoCharacter.species = MOCK_DEMO_CHARACTER.species;
+  demoCharacter.class = MOCK_DEMO_CHARACTER.class;
+  demoCharacter.background = { id: 'mock-traveler', name: 'Voyageur' };
+  demoCharacter.campaign = {
+    id: MOCK_DEMO_IDS.playerCampaign,
+    name: MOCK_DEMO_CAMPAIGN_NAMES.player,
+  };
+  demoCharacter.notes = 'À la recherche des anciennes routes des Brumes du Nord.';
+  demoCharacter.createdAt = MOCK_DEMO_CREATED_AT;
+  demoCharacter.updatedAt = MOCK_DEMO_UPDATED_AT;
+
   return {
-    characters: new Map(),
+    characters: new Map([[demoCharacter.id, demoCharacter]]),
     rolledAbilityScores: new Map(),
     choices: new Map(),
-    nextId: 1,
+    nextId: 22,
   };
 }
 

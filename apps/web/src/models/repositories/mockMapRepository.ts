@@ -1,6 +1,7 @@
 import type {
   ActiveEffect,
   AddEffectInput,
+  Cell,
   CellSet,
   CreateMapInput,
   CreateMapTemplateInput,
@@ -31,6 +32,7 @@ import type {
 import { ApiError } from './ApiError';
 import type { MapRepository } from './MapRepository';
 import { createMockRollResult } from './mockDice';
+import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS, MOCK_DEMO_UPDATED_AT } from './mockDemoData';
 
 interface StoredMap {
   campaignId: Id;
@@ -118,6 +120,16 @@ function encodeCellSet(bytes: Uint8Array): CellSet {
   return { encoding: 'bitset', data: btoa(binary) };
 }
 
+function cellSetForCells(grid: MapGmView['grid'], cells: Cell[]): CellSet {
+  const bytes = new Uint8Array(Math.ceil((grid.cols * grid.rows) / 8));
+  for (const cell of cells) {
+    const index = cell.row * grid.cols + cell.col;
+    const byteIndex = Math.floor(index / 8);
+    bytes[byteIndex] = (bytes[byteIndex] ?? 0) | (1 << (7 - (index % 8)));
+  }
+  return encodeCellSet(bytes);
+}
+
 function mergeCellSets(grid: MapGmView['grid'], current: CellSet, additional: CellSet): CellSet {
   const currentBytes = decodeCellSet(current);
   const additionalBytes = decodeCellSet(additional);
@@ -167,7 +179,112 @@ function createConflict(instance: string, detail: string, code: string): ApiErro
 }
 
 function createMockMapState(): MockMapState {
-  return { maps: new Map(), nextId: 1 };
+  const grid: MapGmView['grid'] = {
+    type: 'square',
+    cols: 8,
+    rows: 8,
+    cellSizeMeters: 1.5,
+  };
+  const exploredCells = cellSetForCells(grid, [
+    { col: 2, row: 2 },
+    { col: 3, row: 2 },
+    { col: 2, row: 3 },
+    { col: 3, row: 3 },
+  ]);
+  const areaCells = clone(exploredCells);
+  const view: MapGmView = {
+    view: 'gm',
+    id: MOCK_DEMO_IDS.map,
+    name: 'Le vieux phare',
+    grid,
+    background: null,
+    walls: [
+      {
+        id: MOCK_DEMO_IDS.wall,
+        from: { x: 1, y: 1 },
+        to: { x: 6, y: 1 },
+      },
+    ],
+    doors: [
+      {
+        id: MOCK_DEMO_IDS.door,
+        from: { x: 3, y: 1 },
+        to: { x: 4, y: 1 },
+        state: 'closed',
+        secret: false,
+      },
+    ],
+    areas: [
+      {
+        id: MOCK_DEMO_IDS.area,
+        name: 'Salle de veille',
+        cells: areaCells,
+        public: true,
+      },
+    ],
+    decor: [
+      {
+        id: MOCK_DEMO_IDS.decor,
+        kind: 'lantern',
+        cell: { col: 3, row: 3 },
+        rotation: 0,
+        layer: 'decor',
+      },
+    ],
+    tokens: [
+      {
+        kind: 'character',
+        id: MOCK_DEMO_IDS.characterToken,
+        cell: { col: 2, row: 3 },
+        layer: 'tokens',
+        characterId: MOCK_DEMO_CHARACTER.id,
+      },
+      {
+        kind: 'creature',
+        id: MOCK_DEMO_IDS.creatureToken,
+        cell: { col: 5, row: 3 },
+        layer: 'tokens',
+        monster: { id: 'mock-brute', name: 'Brute des brumes' },
+        displayName: 'Brute des brumes',
+        hitPoints: { current: 12, max: 12, temporary: 0 },
+        effects: [],
+        hidden: false,
+      },
+    ],
+    fog: {
+      visible: clone(exploredCells),
+      explored: clone(exploredCells),
+      manualReveals: clone(exploredCells),
+      manualHides: emptyCellSet(grid),
+    },
+    templates: [
+      {
+        id: MOCK_DEMO_IDS.template,
+        area: {
+          shape: 'sphere',
+          sizeMeters: 3,
+          origin: { x: 3, y: 3 },
+        },
+        label: 'Lanterne',
+        public: true,
+        affectedCells: clone(areaCells),
+      },
+    ],
+    autoReveal: false,
+    revealAll: false,
+    geometryVersion: 1,
+  };
+  const demoMap: StoredMap = {
+    campaignId: MOCK_DEMO_IDS.playerCampaign,
+    active: true,
+    updatedAt: MOCK_DEMO_UPDATED_AT,
+    view,
+  };
+
+  return {
+    maps: new Map([[view.id, demoMap]]),
+    nextId: 39,
+  };
 }
 
 export function createMockMapRepository(): MapRepository {

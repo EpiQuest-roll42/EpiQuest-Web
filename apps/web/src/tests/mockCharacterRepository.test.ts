@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '../models/repositories/ApiError';
 import { createMockCharacterRepository } from '../models/repositories/mockCharacterRepository';
+import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
 
 async function createActiveCharacter(repository = createMockCharacterRepository()) {
   const draft = await repository.create({ name: 'Mira' });
@@ -9,6 +10,19 @@ async function createActiveCharacter(repository = createMockCharacterRepository(
 }
 
 describe('createMockCharacterRepository', () => {
+  it('starts with the synthetic character linked to its campaign and SRD fixtures', async () => {
+    const repository = createMockCharacterRepository();
+
+    await expect(repository.get(MOCK_DEMO_IDS.character)).resolves.toMatchObject({
+      name: MOCK_DEMO_CHARACTER.name,
+      status: 'active',
+      species: MOCK_DEMO_CHARACTER.species,
+      class: MOCK_DEMO_CHARACTER.class,
+      background: { id: 'mock-traveler' },
+      campaign: { id: MOCK_DEMO_IDS.playerCampaign },
+    });
+  });
+
   it('creates isolated draft characters and returns independent copies', async () => {
     const repository = createMockCharacterRepository();
     const character = await repository.create({ name: 'Mira' });
