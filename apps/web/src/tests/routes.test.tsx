@@ -5,7 +5,10 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
+import {
+  createMockSessionRepository,
+  MOCK_LOGIN,
+} from '../models/repositories/mockSessionRepository';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 import type { ThemePreference } from '../models/preferences/themePreferenceStorage';
 import type { CurrentUser } from '../models/api/schema';
@@ -26,6 +29,10 @@ const authenticatedUser: CurrentUser = {
   email: 'roleplaymaster@example.test',
   createdAt: '2026-11-02T18:15:00Z',
 };
+
+async function loginNotUsed(): Promise<CurrentUser> {
+  throw new Error('login is not used by this test.');
+}
 
 afterEach(() => {
   window.localStorage.removeItem('lanterne.theme');
@@ -124,17 +131,69 @@ describe('appRoutes', () => {
     expect(button).toHaveAttribute('aria-pressed', 'false');
     expect(document.documentElement).not.toHaveAttribute('data-theme');
 
+    expect(button.querySelector('svg.lucide-sun')).toBeInTheDocument();
+
     await user.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button.querySelector('svg')).toBeInTheDocument();
+    expect(button.querySelector('svg.lucide-moon')).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('data-theme', 'table');
     expect(window.localStorage.getItem('lanterne.theme')).toBe('table');
 
     await user.click(button);
     expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(button.querySelector('svg')).not.toBeInTheDocument();
+    expect(button.querySelector('svg.lucide-sun')).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('data-theme', 'clair');
 
+    router.dispose();
+  });
+
+  it('shows the login page without the main navigation, and the palette button in its footer', async () => {
+    const { router } = renderRoutes('/connexion', {
+      session: createMockSessionRepository(null),
+    });
+
+    await screen.findByRole('heading', { name: 'Connexion' });
+    expect(
+      screen.queryByRole('navigation', { name: 'Navigation principale' }),
+    ).not.toBeInTheDocument();
+    const footer = screen.getByRole('contentinfo');
+    expect(footer).toContainElement(screen.getByRole('button', { name: 'Palette table de jeu' }));
+    router.dispose();
+  });
+
+  it('keeps the palette chosen on the login page once in the application', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/connexion', {
+      session: createMockSessionRepository(null),
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Palette table de jeu' }));
+    await act(() => router.navigate('/adresse-inconnue'));
+
+    await screen.findByRole('heading', { name: 'Page introuvable' });
+    expect(screen.getByRole('button', { name: 'Palette table de jeu' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(document.documentElement).toHaveAttribute('data-theme', 'table');
+    router.dispose();
+  });
+
+  it('keeps the saved palette when leaving the application for the login page', async () => {
+    const storage = createThemePreferenceStorage(() => window.localStorage);
+    storage.write('clair');
+    const initialPreference = initializeThemePreference(storage, document.documentElement);
+    const { router } = renderRoutes('/adresse-inconnue', {
+      session: createMockSessionRepository(null),
+      themePreferenceStorage: storage,
+      initialThemePreference: initialPreference,
+    });
+
+    await screen.findByRole('heading', { name: 'Page introuvable' });
+    await act(() => router.navigate('/connexion'));
+
+    await screen.findByRole('heading', { name: 'Connexion' });
+    expect(document.documentElement).toHaveAttribute('data-theme', 'clair');
     router.dispose();
   });
 
@@ -158,6 +217,14 @@ describe('appRoutes', () => {
     );
     expect(document.documentElement).toHaveAttribute('data-theme', 'table');
     expect(readPreference).toHaveBeenCalledTimes(1);
+    router.dispose();
+  });
+
+  it('sends an anonymous visitor from the root path to the login page', async () => {
+    const { router } = renderRoutes('/', { session: createMockSessionRepository(null) });
+
+    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/connexion'));
     router.dispose();
   });
 
@@ -193,6 +260,7 @@ describe('appRoutes', () => {
   it('does not render a protected page while the session is loading', async () => {
     const session = {
       getCurrentUser: () => new Promise<CurrentUser | null>(() => {}),
+      login: loginNotUsed,
     };
     const { router } = renderRoutes('/campagnes', { session });
 
@@ -212,10 +280,11 @@ describe('appRoutes', () => {
         new Promise<CurrentUser>((resolve) => {
           resolveSession = resolve;
         }),
+      login: loginNotUsed,
     };
-    const { router } = renderRoutes('/inscription', { session });
+    const { router } = renderRoutes('/adresse-inconnue', { session });
 
-    await screen.findByRole('heading', { name: 'Inscription' });
+    await screen.findByRole('heading', { name: 'Page introuvable' });
     await user.click(screen.getByRole('link', { name: 'Mes campagnes' }));
     const status = await screen.findByRole('status');
     await waitFor(() => expect(status).toHaveTextContent('Vérification de la session'));
@@ -238,10 +307,11 @@ describe('appRoutes', () => {
         new Promise<CurrentUser>((resolve) => {
           resolveSession = resolve;
         }),
+      login: loginNotUsed,
     };
-    const { router } = renderRoutes('/inscription', { session });
+    const { router } = renderRoutes('/adresse-inconnue', { session });
 
-    await screen.findByRole('heading', { name: 'Inscription' });
+    await screen.findByRole('heading', { name: 'Page introuvable' });
     await user.click(screen.getByRole('link', { name: 'Mes campagnes' }));
     await screen.findByRole('status');
     await user.tab();
@@ -259,6 +329,7 @@ describe('appRoutes', () => {
     let currentUser: CurrentUser | null = null;
     const session = {
       getCurrentUser: async () => currentUser,
+      login: loginNotUsed,
     };
     const { router, queryClient } = renderRoutes('/rejoindre#7KQ2M-9XMAT', { session });
 
@@ -274,6 +345,59 @@ describe('appRoutes', () => {
     expect(await screen.findByText('7KQ2M-9XMAT')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/rejoindre');
     expect(router.state.location.hash).toBe('#7KQ2M-9XMAT');
+    router.dispose();
+  });
+
+  it('signs in with the keyboard only and returns to the requested page', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/rejoindre#7KQ2M-9XMAT', {
+      session: createMockSessionRepository(null, undefined, { loginDelayMs: 0 }),
+    });
+    await screen.findByRole('heading', { name: 'Connexion' });
+
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByLabelText(/Adresse e-mail/));
+    await user.keyboard(MOCK_LOGIN.email);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByLabelText(/Mot de passe/));
+    await user.keyboard(`${MOCK_LOGIN.password}{Enter}`);
+
+    expect(await screen.findByText('7KQ2M-9XMAT')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/rejoindre');
+    router.dispose();
+  });
+
+  it('puts the focus on the first empty field, whose error is then read', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/connexion', {
+      session: createMockSessionRepository(null, undefined, { loginDelayMs: 0 }),
+    });
+    await screen.findByRole('heading', { name: 'Connexion' });
+
+    await user.click(screen.getByRole('button', { name: 'Se connecter' }));
+
+    const email = screen.getByLabelText(/Adresse e-mail/);
+    expect(email).toHaveFocus();
+    expect(email).toHaveAccessibleDescription('Ce champ est obligatoire.');
+    router.dispose();
+  });
+
+  it('announces wrong credentials without saying which field is wrong', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/connexion', {
+      session: createMockSessionRepository(null, undefined, { loginDelayMs: 0 }),
+    });
+    await screen.findByRole('heading', { name: 'Connexion' });
+
+    await user.type(screen.getByLabelText(/Adresse e-mail/), MOCK_LOGIN.email);
+    await user.type(screen.getByLabelText(/Mot de passe/), 'mauvais-mot-de-passe{Enter}');
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Adresse e-mail ou mot de passe incorrect.');
+    await waitFor(() => expect(alert).toHaveFocus());
+    expect(screen.getByLabelText(/Adresse e-mail/)).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByLabelText(/Mot de passe/)).not.toHaveAttribute('aria-invalid');
+    expect(router.state.location.pathname).toBe('/connexion');
     router.dispose();
   });
 

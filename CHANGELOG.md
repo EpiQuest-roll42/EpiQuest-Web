@@ -27,6 +27,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Spécification du format des règles (`docs/technique/format-des-regles.md`) et mentions des ressources tierces (`THIRD_PARTY_NOTICES.md`).
 - Spécification de la notation des dés (`docs/technique/notation-des-des.md`) : grammaire, limites contre le déni de service, erreurs avec position, probabilités.
 
+- Écran de connexion (#91), d'après la maquette : panneau de marque commun aux écrans d'accès (`AuthLayout`), champs avec `autoComplete`, vérification des champs vides, envoi par une mutation TanStack Query (`useLogin`), erreurs 400, 401 et 429 traduites, focus sur le premier champ en erreur ou sur le message d'erreur, session invalidée puis retour à la page demandée ; `TextField` accepte une `ref` ; méthode `login` du repository de session (`POST /auth/login`, et compte de démonstration dans les données simulées).
+
 ### Modifié
 
+- Bouton de palette (#75) : une icône soleil ou lune (`ThemeToggle`) remplace le bouton texte de l'en-tête, et apparaît aussi en bas à droite des écrans de connexion et d'inscription ; une seule palette, partagée par `ThemePreferenceLayout`, garde le choix d'une mise en page à l'autre, et `data-theme` n'est plus retiré en quittant une page.
+- Composants de la charte : champs et boutons de 48 px de haut (`--control-height`), coins `--radius-medium`, libellé de champ en 14 px (`--font-size-label`), comme dans la charte et la maquette de connexion.
 - Application web : l'erreur des repositories devient `ApiError`, commune à tous, et les repositories HTTP partagent un seul client ; le lint interdit aux Views d'importer `react-router` (#74).

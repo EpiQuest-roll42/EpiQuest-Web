@@ -2,7 +2,7 @@
 
 Cette page explique comment l'application web reprend la charte graphique (`docs/charte-graphique.pdf` et le fichier Figma) : couleurs, polices, tailles, focus et animations. Elle s'adresse à toute personne qui écrit un écran ou un composant.
 
-**La règle** : une couleur, une taille ou une police vient **toujours** d'une variable de la charte. Aucune valeur n'est écrite en dur dans un composant, et aucune couleur n'est ajoutée au code sans être d'abord ajoutée à la charte : les contrastes vérifiés dans la charte ne restent vrais que si le code utilise les mêmes couleurs.
+**La règle** : une couleur, une taille ou une police vient **toujours** d'une variable de la charte. Aucune valeur n'est écrite en dur dans un composant, et aucune couleur n'est ajoutée au code sans être d'abord ajoutée à la charte : les contrastes vérifiés dans la charte ne restent vrais que si le code utilise les mêmes couleurs. Le test `themeTokens.test.ts` refuse une couleur écrite en dur dans tous les fichiers CSS de `src/`, y compris les styles propres à un écran (voir [architecture-web.md](architecture-web.md#les-styles-dun-écran)).
 
 ## Les fichiers
 
@@ -18,10 +18,10 @@ Les variables portent le nom de la charte, la barre oblique devenant un tiret : 
 
 ## Les deux palettes
 
-| Palette          | Usage                                                                                                                                                                                                                                    | Activation |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| **Claire**       | Préparation, sur le web et le mobile                                                                                                                                                                                                     | Par défaut |
-| **Table de jeu** | Partie, vue joueurs sur télé Toujours sur la vue joueurs ; ailleurs, bouton « Palette table de jeu » de l'en-tête (`data-theme="table"` sur `<html>`), ou au premier lancement si le système est en mode sombre (`prefers-color-scheme`) |
+| Palette          | Usage                                                                                                                                                                                                                                                                                                                  | Activation |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| **Claire**       | Préparation, sur le web et le mobile                                                                                                                                                                                                                                                                                   | Par défaut |
+| **Table de jeu** | Partie, vue joueurs sur télé Toujours sur la vue joueurs ; ailleurs, bouton « Palette table de jeu » (soleil ou lune) de l'en-tête, ou en bas à droite des écrans de connexion et d'inscription (`data-theme="table"` sur `<html>`), ou au premier lancement si le système est en mode sombre (`prefers-color-scheme`) |
 
 - `data-theme="clair"` force la palette claire, même si le système est en mode sombre : c'est le choix de l'utilisateur qui l'emporte sur celui du système.
 - La palette « table de jeu » apparaît deux fois dans `tokens.css` (dans le `@media` et sous `[data-theme='table']`), parce que le CSS ne permet pas de réunir les deux conditions. Le test vérifie que les deux blocs restent identiques.
@@ -38,11 +38,14 @@ Les variables portent le nom de la charte, la barre oblique devenant un tiret : 
 | Model     | `models/preferences/systemColorScheme.ts`      | Lit `prefers-color-scheme: dark` et prévient quand il change.                                                                                                  |
 | ViewModel | `viewModels/useThemePreference.ts`             | Expose la palette affichée (`palette`), le choix enregistré (`chosenPalette`, `null` sans choix) et la commande `choosePalette`.                               |
 | app/      | `main.tsx` et `app/themePreferenceDom.ts`      | Lit le choix et pose `data-theme` **avant** le premier rendu : pas d'éclair de la mauvaise palette au chargement.                                              |
-| app/      | `app/layout/AppLayout.tsx`                     | Seul appel du hook. Met `data-theme` à jour après chaque choix et affiche le bouton.                                                                           |
+| app/      | `app/layout/ThemePreferenceLayout.tsx`         | Seul appel du hook, dans une route parente sans chemin. Met `data-theme` à jour après chaque choix et partage la palette (`useThemePalette`).                  |
+| app/      | `AppLayout.tsx` et `AuthLayout.tsx`            | Affichent le bouton `ThemeToggle` : dans l'en-tête de l'application, en bas à droite des écrans d'accès.                                                       |
 
 - `data-theme` n'est posé **que si l'utilisateur a choisi** : sans choix, aucun attribut, et le CSS suit le système.
-- Le hook n'est appelé qu'à **un seul endroit** (`AppLayout`). Deux appels donneraient deux états séparés : un clic sur le bouton ne mettrait pas à jour `data-theme`.
-- Le bouton est le composant `Button` en variante secondaire, utilisé comme bascule (`pressed`) : libellé fixe, « Palette table de jeu », et état dans `aria-pressed` (WCAG 4.1.2). Pressé, il passe à l'accent et affiche une coche, pour que l'état ne soit pas porté par la seule couleur (WCAG 1.4.1). Voir [composants.md](composants.md#le-bouton).
+- Le hook n'est appelé qu'à **un seul endroit**, `ThemePreferenceLayout`, parent de l'`AuthLayout` et de l'`AppLayout`. Deux appels donneraient deux états séparés : un choix fait sur la page de connexion serait perdu en entrant dans l'application. Les deux mises en page lisent l'état partagé avec `useThemePalette()`.
+- **Personne ne retire `data-theme`** en quittant une mise en page : `ThemePreferenceLayout` reste affichée de la connexion à l'application, et c'est elle seule qui pose l'attribut. Un nettoyage au démontage effaçait le choix, et `StrictMode` le déclenche à chaque affichage en développement.
+- La vue joueurs n'est pas sous `ThemePreferenceLayout` : elle impose sa propre palette, et l'effet d'un parent s'exécute après ceux de ses enfants, ce qui écraserait le sien.
+- Le bouton est le composant `ThemeToggle` : un soleil en palette claire, une lune en « table de jeu ». Son nom est fixe, « Palette table de jeu », et son état est dans `aria-pressed` (WCAG 4.1.2). L'icône change avec l'état, en plus du fond accent, pour que l'état ne soit pas porté par la seule couleur (WCAG 1.4.1). Voir [composants.md](composants.md#la-bascule-de-palette).
 
 ### Les couleurs
 
@@ -119,10 +122,12 @@ En palette claire, **rien ne s'écrit sur `--bg-fog`** : le brouillard ne porte 
 | `--font-size-h2`      | `1.5rem`    | Titre 2 · 24 · Semi Bold             |
 | `--font-size-body`    | `1rem`      | Corps · 16 · Regular, interligne 1,5 |
 | `--font-size-caption` | `0.8125rem` | Légende · 13 · Medium                |
+| `--font-size-label`   | `0.875rem`  | Libellé de champ · 14 · Semi Bold    |
 
+- **`--font-size-label`** ne figure pas dans l'échelle typographique de la charte, mais dans ses composants : le libellé « Adresse e-mail » y est dessiné en 14 px, plus petit que le texte saisi (16 px), comme dans la maquette de connexion.
 - **Cinzel** est réservée au logo, qui est un dessin vectoriel : elle n'est pas chargée par l'application.
 - **Les tailles sont en `rem`** : elles suivent la taille de texte choisie dans le navigateur, et le zoom à 200 % fonctionne sans perte (WCAG 1.4.4). Le test refuse une taille de texte ou un espacement en `px`.
-- **Les polices sont hébergées par l'application** (paquets `@fontsource-variable/inter` et `@fontsource-variable/lora`), jamais chargées depuis Google Fonts : aucune requête vers un tiers (RGPD), et l'application fonctionne hors ligne. Le test refuse toute adresse `http` dans les fichiers du thème. Licence SIL Open Font License 1.1 : voir `THIRD_PARTY_NOTICES.md`.
+- **Les polices sont hébergées par l'application** (paquets `@fontsource-variable/inter` et `@fontsource-variable/lora`), jamais chargées depuis Google Fonts : aucune requête vers un tiers (RGPD), et l'application fonctionne hors ligne. Le test refuse toute adresse `http` dans les fichiers CSS de `src/`. Licence SIL Open Font License 1.1 : voir `THIRD_PARTY_NOTICES.md`.
 
 ### La vue joueurs
 
@@ -145,6 +150,7 @@ Sur l'écran partagé, la charte multiplie la typographie par 1,5 : texte d'au m
 | `--font-size-h2`          | `1.5rem`    | `2.25rem`    |
 | `--font-size-body`        | `1rem`      | `1.5rem`     |
 | `--font-size-caption`     | `0.8125rem` | `1.25rem`    |
+| `--font-size-label`       | `0.875rem`  | `1.3125rem`  |
 | `--font-size-name`        | `1rem`      | `1.5rem`     |
 | `--font-size-roll-result` | -           | `4rem`       |
 
@@ -157,6 +163,9 @@ La légende passe à 20 px, et non à 19,5 px (13 × 1,5), pour respecter le min
 | `--space-1` à `--space-7`                             | `0.25`, `0.5`, `0.75`, `1`, `1.5`, `2`, `3rem`                    |
 | `--radius-small`, `--radius-medium`, `--radius-round` | `0.25rem`, `0.5rem`, `999px`                                      |
 | `--target-min-size`                                   | `2.75rem` (44 px, taille minimale d'une cible sur le web, charte) |
+| `--control-height`                                    | `3rem` (48 px, hauteur des champs et des boutons de la charte)    |
+
+`--control-height` reprend la hauteur des champs et des boutons dessinés dans la charte et dans la maquette de connexion : 48 px, soit la cible mobile de la charte (48 dp), au-dessus du minimum web de 44 px.
 
 **Les espacements et les rayons ne figurent pas encore dans la charte** : ces valeurs sont une proposition, à valider en équipe et à reporter dans les variables Figma, pour que les maquettes et le code restent alignés.
 

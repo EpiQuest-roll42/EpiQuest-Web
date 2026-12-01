@@ -1,5 +1,5 @@
 import { CircleAlert } from 'lucide-react';
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type Ref } from 'react';
 
 type ManagedAttributes =
   | 'id'
@@ -25,6 +25,7 @@ export interface TextFieldProps extends Omit<
   required?: boolean;
   help?: string;
   error?: string | null;
+  ref?: Ref<HTMLInputElement>;
 }
 
 export function TextField({
@@ -36,6 +37,7 @@ export function TextField({
   help,
   error,
   className,
+  ref,
   ...nativeProps
 }: TextFieldProps) {
   const id = useId();
@@ -58,6 +60,7 @@ export function TextField({
       </label>
       <input
         {...nativeProps}
+        ref={ref}
         id={id}
         className="field__input"
         type={type}

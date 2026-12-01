@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TextField, type TextFieldProps } from '../components/TextField';
 import { expectNoAxeViolationsInBothPalettes } from './axeHelpers';
@@ -148,5 +148,12 @@ describe('TextField', () => {
     );
 
     await expectNoAxeViolationsInBothPalettes(container);
+  });
+
+  it('gives the screen its input through ref, to move the focus there', () => {
+    const ref = createRef<HTMLInputElement>();
+    render(<TextField ref={ref} label="Adresse e-mail" value="" onChange={() => {}} />);
+
+    expect(ref.current).toBe(screen.getByLabelText('Adresse e-mail'));
   });
 });
