@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRepositories } from '../app/createRepositories';
+import { MOCK_LOGIN, MOCK_LOGIN_DELAY_MS } from '../models/repositories/mockAuthRepository';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -27,6 +28,26 @@ describe('createRepositories environment defaults', () => {
     const repositories = await createRepositories();
 
     await expect(repositories.session.getCurrentUser()).resolves.toBeNull();
+  });
+
+  it('shares one user state between sign-in and session, so signing in changes the session', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('VITE_API_MODE', 'mock');
+    vi.stubEnv('VITE_MOCK_SESSION', 'anonymous');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    const repositories = await createRepositories();
+    const login = repositories.auth.login({
+      email: MOCK_LOGIN.email,
+      password: MOCK_LOGIN.password,
+    });
+    await vi.advanceTimersByTimeAsync(MOCK_LOGIN_DELAY_MS);
+    await login;
+
+    await expect(repositories.session.getCurrentUser()).resolves.toMatchObject({
+      email: MOCK_LOGIN.email,
+    });
+    vi.useRealTimers();
   });
 });
 

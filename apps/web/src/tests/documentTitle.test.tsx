@@ -12,6 +12,7 @@ import { RouteTitleLayout } from '../app/layout/RouteTitleLayout';
 import { isRouteHandle } from '../app/RouteHandle';
 import { appRoutes } from '../app/routes';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
+import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 
@@ -23,6 +24,7 @@ function renderWithRepositories(ui: ReactNode) {
     <QueryClientProvider client={queryClient}>
       <RepositoriesProvider
         repositories={{
+          auth: createMockAuthRepository(),
           campaigns: createMockCampaignRepository(),
           session: createMockSessionRepository(),
         }}

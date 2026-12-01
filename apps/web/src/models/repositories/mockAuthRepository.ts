@@ -1,12 +1,18 @@
-import type { CurrentUser, Problem } from '../api/schema';
+import type { CurrentUser, FieldError, Problem } from '../api/schema';
 import { ApiError } from './ApiError';
 import type { AuthRepository } from './AuthRepository';
 import {
   createMockUserState,
   findMockUserByEmail,
   findMockUserByUsername,
+  MOCK_USER,
+  MOCK_USER_PASSWORD,
   type MockUserState,
 } from './mockUserState';
+
+export const MOCK_LOGIN = { email: MOCK_USER.email, password: MOCK_USER_PASSWORD } as const;
+export const MOCK_MAX_FAILED_LOGINS = 5;
+export const MOCK_LOGIN_DELAY_MS = 300;
 
 function createProblem(
   status: number,
@@ -47,11 +53,43 @@ function getNextUserId(state: MockUserState): string {
 
 export function createMockAuthRepository(
   state: MockUserState = createMockUserState(),
+  { loginDelayMs = 0 }: { loginDelayMs?: number } = {},
 ): AuthRepository {
+  let failedLogins = 0;
+
   return {
     async login(input): Promise<CurrentUser> {
-      const account = findMockUserByEmail(state, input.email);
+      await new Promise((resolve) => setTimeout(resolve, loginDelayMs));
+
+      const missing: FieldError[] = [];
+      if (input.email.trim() === '') missing.push({ field: 'email', code: 'required' });
+      if (input.password === '') missing.push({ field: 'password', code: 'required' });
+      if (missing.length > 0) {
+        throw new ApiError({
+          type: '/problems/validation-error',
+          title: 'Bad Request',
+          status: 400,
+          detail: 'One or more validation errors occurred.',
+          instance: '/auth/login',
+          errors: missing,
+        });
+      }
+
+      if (failedLogins >= MOCK_MAX_FAILED_LOGINS) {
+        throw new ApiError(
+          createProblem(
+            429,
+            '/problems/too-many-requests',
+            'Too Many Requests',
+            'Too many failed login attempts.',
+            '/auth/login',
+          ),
+        );
+      }
+
+      const account = findMockUserByEmail(state, input.email.trim());
       if (account === undefined || account.password !== input.password) {
+        failedLogins += 1;
         throw new ApiError(
           createProblem(
             401,
@@ -63,6 +101,7 @@ export function createMockAuthRepository(
         );
       }
 
+      failedLogins = 0;
       state.currentUserId = account.user.id;
       return clone(account.user);
     },

@@ -156,4 +156,24 @@ describe('TextField', () => {
 
     expect(ref.current).toBe(screen.getByLabelText('Adresse e-mail'));
   });
+
+  it('adds the descriptions placed outside the field, between its help and its error', () => {
+    render(
+      <>
+        <TextField
+          label="Mot de passe"
+          value=""
+          onChange={() => {}}
+          help="Au moins 12 caractères."
+          describedBy="jauge"
+          error="Ce champ est obligatoire."
+        />
+        <p id="jauge">Robustesse : faible</p>
+      </>,
+    );
+
+    expect(screen.getByLabelText('Mot de passe')).toHaveAccessibleDescription(
+      'Au moins 12 caractères. Robustesse : faible Ce champ est obligatoire.',
+    );
+  });
 });

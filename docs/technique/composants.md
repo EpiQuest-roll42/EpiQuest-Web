@@ -80,16 +80,17 @@ Les composants ne dépendent ni du Model ni des ViewModels : ils reçoivent tout
 />
 ```
 
-| Prop       | Rôle                                                                                                        |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| `label`    | Le libellé, toujours visible et relié au champ (WCAG 1.3.1 et 3.3.2).                                       |
-| `value`    | La valeur, tenue par le ViewModel.                                                                          |
-| `onChange` | Reçoit la nouvelle valeur (une chaîne), pas l'événement.                                                    |
-| `type`     | `text` (par défaut), `email`, `password`, `search`, `tel` ou `url`.                                         |
-| `required` | Pose l'attribut `required`, annoncé par les lecteurs d'écran, et écrit « (obligatoire) » dans le libellé.   |
-| `help`     | Une aide sous le champ, dans sa description accessible.                                                     |
-| `error`    | Le message d'erreur, **déjà traduit** par le ViewModel. `null` ou absent : pas d'erreur.                    |
-| `ref`      | Le champ `<input>` lui-même, pour que l'écran y déplace le focus. Avec React 19, `ref` est une simple prop. |
+| Prop          | Rôle                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`       | Le libellé, toujours visible et relié au champ (WCAG 1.3.1 et 3.3.2).                                                                                      |
+| `value`       | La valeur, tenue par le ViewModel.                                                                                                                         |
+| `onChange`    | Reçoit la nouvelle valeur (une chaîne), pas l'événement.                                                                                                   |
+| `type`        | `text` (par défaut), `email`, `password`, `search`, `tel` ou `url`.                                                                                        |
+| `required`    | Pose l'attribut `required`, annoncé par les lecteurs d'écran, et écrit « (obligatoire) » dans le libellé.                                                  |
+| `help`        | Une aide sous le champ, dans sa description accessible.                                                                                                    |
+| `error`       | Le message d'erreur, **déjà traduit** par le ViewModel. `null` ou absent : pas d'erreur.                                                                   |
+| `ref`         | Le champ `<input>` lui-même, pour que l'écran y déplace le focus. Avec React 19, `ref` est une simple prop.                                                |
+| `describedBy` | Les identifiants d'éléments placés hors du champ qui le décrivent aussi (la jauge et les conseils du mot de passe). Ils sont lus entre l'aide et l'erreur. |
 
 Les autres attributs d'un `<input>` passent tels quels, en particulier `autoComplete`, obligatoire sur les données personnelles (WCAG 1.3.5 : `email`, `username`, `current-password`, `new-password`).
 

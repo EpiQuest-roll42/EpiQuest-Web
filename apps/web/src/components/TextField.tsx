@@ -26,6 +26,7 @@ export interface TextFieldProps extends Omit<
   help?: string;
   error?: string | null;
   ref?: Ref<HTMLInputElement>;
+  describedBy?: string;
 }
 
 export function TextField({
@@ -38,13 +39,16 @@ export function TextField({
   error,
   className,
   ref,
+  describedBy: extraDescription,
   ...nativeProps
 }: TextFieldProps) {
   const id = useId();
   const helpId = `${id}-aide`;
   const errorId = `${id}-erreur`;
   const describedBy =
-    [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
+    [help ? helpId : null, extraDescription ?? null, error ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const classes = ['field', error ? 'field--invalid' : null, className].filter(Boolean).join(' ');
 
   return (

@@ -5,15 +5,20 @@ import { RepositoriesProvider } from '../app/RepositoriesProvider';
 import { ThemePreferenceStorageProvider } from '../app/ThemePreferenceStorageProvider';
 import { appRoutes } from '../app/routes';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
+import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { Repositories } from '../models/repositories/Repositories';
 import { createMemoryStorage } from './storageFixtures';
 
-export function renderRoute(path: string, { session }: { session?: Repositories['session'] } = {}) {
+export function renderRoute(
+  path: string,
+  { session, auth }: { session?: Repositories['session']; auth?: Repositories['auth'] } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const repositories: Repositories = {
+    auth: auth ?? createMockAuthRepository(),
     campaigns: createMockCampaignRepository(),
     session: session ?? createMockSessionRepository(),
   };
