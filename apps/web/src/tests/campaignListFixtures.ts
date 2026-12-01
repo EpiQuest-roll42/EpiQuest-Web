@@ -34,6 +34,9 @@ export function createRepositoriesWithList(list: CampaignRepository['list']): Re
       async getCurrentUser() {
         return null;
       },
+      async login() {
+        throw new Error('login is not used by the campaign-list ViewModel.');
+      },
     },
   };
 }

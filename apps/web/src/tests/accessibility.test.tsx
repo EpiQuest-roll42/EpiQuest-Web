@@ -1,17 +1,22 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { expectNoAxeViolationsInBothPalettes } from './axeHelpers';
 import { renderRoute } from './renderRoute';
 
 const ROUTES = [
-  { path: '/connexion', heading: 'Connexion' },
-  { path: '/inscription', heading: 'Inscription' },
-  { path: '/campagnes', heading: 'Mes campagnes' },
-  { path: '/campagnes/0b6f1c2e-2f7d-4c55-9a0e-6f1d2c3b4a5e', heading: 'Campagne' },
-  { path: '/rejoindre#7KQ2M-9XMAT', heading: 'Rejoindre une campagne' },
-  { path: '/vue-joueurs', heading: 'Vue joueurs' },
-  { path: '/adresse-inconnue', heading: 'Page introuvable' },
+  { path: '/connexion', heading: 'Connexion', anonymous: true },
+  { path: '/inscription', heading: 'Inscription', anonymous: true },
+  { path: '/campagnes', heading: 'Mes campagnes', anonymous: false },
+  {
+    path: '/campagnes/0b6f1c2e-2f7d-4c55-9a0e-6f1d2c3b4a5e',
+    heading: 'Campagne',
+    anonymous: false,
+  },
+  { path: '/rejoindre#7KQ2M-9XMAT', heading: 'Rejoindre une campagne', anonymous: false },
+  { path: '/vue-joueurs', heading: 'Vue joueurs', anonymous: false },
+  { path: '/adresse-inconnue', heading: 'Page introuvable', anonymous: false },
 ] as const;
 
 const FOCUSABLE = [
@@ -23,8 +28,10 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
-async function showPage(path: string, heading: string) {
-  const rendered = renderRoute(path);
+async function showPage(path: string, heading: string, anonymous: boolean) {
+  const rendered = renderRoute(path, {
+    session: anonymous ? createMockSessionRepository(null) : undefined,
+  });
   await screen.findByRole('heading', { level: 1, name: heading });
   await waitFor(() => expect(screen.queryByText(/chargement/i)).not.toBeInTheDocument());
   return rendered;
@@ -40,9 +47,9 @@ function moveFocusOutOfThePage() {
   }
 }
 
-describe.each(ROUTES)('accessibility of $path', ({ path, heading }) => {
+describe.each(ROUTES)('accessibility of $path', ({ path, heading, anonymous }) => {
   it('has no axe violations, landmarks included, in both palettes', async () => {
-    const { router } = await showPage(path, heading);
+    const { router } = await showPage(path, heading, anonymous);
 
     await expectNoAxeViolationsInBothPalettes(document.body, { scope: 'page' });
     router.dispose();
@@ -50,7 +57,7 @@ describe.each(ROUTES)('accessibility of $path', ({ path, heading }) => {
 
   it('follows the order of the page with Tab, and lets the focus leave it (WCAG 2.4.3, 2.1.2)', async () => {
     const user = userEvent.setup();
-    const { router } = await showPage(path, heading);
+    const { router } = await showPage(path, heading, anonymous);
     const expectedOrder = focusableElements();
     moveFocusOutOfThePage();
 
@@ -66,7 +73,7 @@ describe.each(ROUTES)('accessibility of $path', ({ path, heading }) => {
 
   it('follows the reverse order with Shift+Tab', async () => {
     const user = userEvent.setup();
-    const { router } = await showPage(path, heading);
+    const { router } = await showPage(path, heading, anonymous);
     const expectedOrder = focusableElements().reverse();
     moveFocusOutOfThePage();
 
@@ -78,7 +85,7 @@ describe.each(ROUTES)('accessibility of $path', ({ path, heading }) => {
   });
 
   it('never forces the tab order with a positive tabindex', async () => {
-    const { router } = await showPage(path, heading);
+    const { router } = await showPage(path, heading, anonymous);
 
     const positive = [...document.body.querySelectorAll('[tabindex]')].filter(
       (element) => Number(element.getAttribute('tabindex')) > 0,

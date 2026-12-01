@@ -71,6 +71,7 @@
   --font-size-h2: 1.5rem;
   --font-size-body: 1rem;
   --font-size-caption: 0.8125rem;
+  --font-size-label: 0.875rem;
   --font-size-name: 1rem;
 
   --font-weight-h1: 700;
@@ -91,6 +92,7 @@
   --radius-round: 999px;
 
   --target-min-size: 2.75rem;
+  --control-height: 3rem;
 
   --focus-gap: 2px;
   --focus-ring-width: 3px;
@@ -103,6 +105,7 @@
   --font-size-h2: 2.25rem;
   --font-size-body: 1.5rem;
   --font-size-caption: 1.25rem;
+  --font-size-label: 1.3125rem;
   --font-size-name: 1.5rem;
   --font-size-roll-result: 4rem;
 }

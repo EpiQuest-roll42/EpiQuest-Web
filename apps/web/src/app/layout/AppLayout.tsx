@@ -6,10 +6,8 @@ import { Suspense } from 'react';
 import { isRouteHandle } from '../RouteHandle';
 import { RouteStatusRegion } from './RouteStatusRegion';
 import { RouteLoadingFallback } from './RouteLoadingFallback';
-import { useThemePreferenceStorage } from '../useThemePreferenceStorage';
-import { useThemePreference } from '../../viewModels/useThemePreference';
-import { applyThemePreference } from '../themePreferenceDom';
-import { Button } from '../../components/Button';
+import { useThemePalette } from '../useThemePalette';
+import { ThemeToggle } from '../../components/ThemeToggle';
 
 export function DocumentTitleManager() {
   const matches = useMatches();
@@ -30,16 +28,7 @@ export function DocumentTitleManager() {
 
 export function AppLayout() {
   const mainRef = useRef<HTMLElement>(null);
-  const { storage, initialPreference } = useThemePreferenceStorage();
-  const { palette, chosenPalette, choosePalette } = useThemePreference(storage, {
-    initialPreference,
-  });
-
-  useEffect(() => {
-    applyThemePreference(chosenPalette, document.documentElement);
-  }, [chosenPalette]);
-
-  useEffect(() => () => document.documentElement.removeAttribute('data-theme'), []);
+  const { palette, choosePalette } = useThemePalette();
 
   function focusMain(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -54,13 +43,10 @@ export function AppLayout() {
 
       <header>
         <Link to="/campagnes">Lanterne</Link>
-        <Button
-          variant="secondary"
-          pressed={palette === 'table'}
-          onClick={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
-        >
-          Palette table de jeu
-        </Button>
+        <ThemeToggle
+          isTablePalette={palette === 'table'}
+          onToggle={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
+        />
       </header>
 
       <nav aria-label="Navigation principale">
