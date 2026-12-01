@@ -1,5 +1,6 @@
 import type { Repositories } from '../models/repositories/Repositories';
 import { createApiClient } from '../models/repositories/apiClient';
+import { createHttpAuthRepository } from '../models/repositories/httpAuthRepository';
 import { createHttpCampaignRepository } from '../models/repositories/httpCampaignRepository';
 import { createHttpSessionRepository } from '../models/repositories/httpSessionRepository';
 
@@ -15,13 +16,23 @@ async function createMockRepositories(): Promise<Repositories> {
     throw new Error('VITE_MOCK_SESSION doit valoir "authenticated" ou "anonymous".');
   }
 
-  const [{ createMockCampaignRepository }, { createMockSessionRepository }] = await Promise.all([
+  const [
+    { createMockAuthRepository, MOCK_LOGIN_DELAY_MS },
+    { createMockCampaignRepository },
+    { createMockSessionRepository },
+    { createMockUserState, createSignedOutMockUserState },
+  ] = await Promise.all([
+    import('../models/repositories/mockAuthRepository'),
     import('../models/repositories/mockCampaignRepository'),
     import('../models/repositories/mockSessionRepository'),
+    import('../models/repositories/mockUserState'),
   ]);
+  const userState =
+    mockSessionMode === 'anonymous' ? createSignedOutMockUserState() : createMockUserState();
   return {
+    auth: createMockAuthRepository(userState, { loginDelayMs: MOCK_LOGIN_DELAY_MS }),
     campaigns: createMockCampaignRepository(),
-    session: createMockSessionRepository(mockSessionMode === 'anonymous' ? null : undefined),
+    session: createMockSessionRepository(undefined, userState),
   };
 }
 
@@ -49,6 +60,7 @@ export async function createRepositories(): Promise<Repositories> {
 
   const client = createApiClient(baseUrl || DEVELOPMENT_API_BASE_URL);
   return {
+    auth: createHttpAuthRepository(client),
     campaigns: createHttpCampaignRepository(client),
     session: createHttpSessionRepository(client),
   };

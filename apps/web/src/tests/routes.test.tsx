@@ -5,10 +5,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import {
-  createMockSessionRepository,
-  MOCK_LOGIN,
-} from '../models/repositories/mockSessionRepository';
+import { createMockAuthRepository, MOCK_LOGIN } from '../models/repositories/mockAuthRepository';
+import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
+import { createSignedOutMockUserState } from '../models/repositories/mockUserState';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 import type { ThemePreference } from '../models/preferences/themePreferenceStorage';
 import type { CurrentUser } from '../models/api/schema';
@@ -30,19 +29,27 @@ const authenticatedUser: CurrentUser = {
   createdAt: '2026-11-02T18:15:00Z',
 };
 
-async function loginNotUsed(): Promise<CurrentUser> {
-  throw new Error('login is not used by this test.');
-}
-
 afterEach(() => {
   window.localStorage.removeItem('lanterne.theme');
   document.documentElement.removeAttribute('data-theme');
 });
 
-function createRepositories(session = createMockSessionRepository()): Repositories {
+function createRepositories(
+  session = createMockSessionRepository(),
+  auth = createMockAuthRepository(),
+): Repositories {
   return {
+    auth,
     campaigns: createMockCampaignRepository(),
     session,
+  };
+}
+
+function signedOutVisitor(): Pick<Repositories, 'auth' | 'session'> {
+  const state = createSignedOutMockUserState();
+  return {
+    auth: createMockAuthRepository(state),
+    session: createMockSessionRepository(undefined, state),
   };
 }
 
@@ -50,6 +57,7 @@ function renderRoutes(
   path: string,
   options: {
     session?: Repositories['session'];
+    auth?: Repositories['auth'];
     themePreferenceStorage?: ReturnType<typeof createThemePreferenceStorage>;
     initialThemePreference?: ThemePreference | null;
   } = {},
@@ -70,7 +78,7 @@ function renderRoutes(
         storage={themePreferenceStorage}
         initialPreference={initialPreference}
       >
-        <RepositoriesProvider repositories={createRepositories(options.session)}>
+        <RepositoriesProvider repositories={createRepositories(options.session, options.auth)}>
           <RouterProvider router={router} />
         </RepositoriesProvider>
       </ThemePreferenceStorageProvider>
@@ -82,7 +90,7 @@ function renderRoutes(
 describe('appRoutes', () => {
   it.each([
     ['/connexion', 'Connexion', 'anonymous'],
-    ['/inscription', 'Inscription', 'authenticated'],
+    ['/inscription', 'Créer un compte', 'anonymous'],
     ['/campagnes', 'Mes campagnes', 'authenticated'],
     ['/campagnes/00000000-0000-4000-8000-000000000001', 'Campagne', 'authenticated'],
     ['/rejoindre', 'Rejoindre une campagne', 'authenticated'],
@@ -260,7 +268,6 @@ describe('appRoutes', () => {
   it('does not render a protected page while the session is loading', async () => {
     const session = {
       getCurrentUser: () => new Promise<CurrentUser | null>(() => {}),
-      login: loginNotUsed,
     };
     const { router } = renderRoutes('/campagnes', { session });
 
@@ -280,7 +287,6 @@ describe('appRoutes', () => {
         new Promise<CurrentUser>((resolve) => {
           resolveSession = resolve;
         }),
-      login: loginNotUsed,
     };
     const { router } = renderRoutes('/adresse-inconnue', { session });
 
@@ -307,7 +313,6 @@ describe('appRoutes', () => {
         new Promise<CurrentUser>((resolve) => {
           resolveSession = resolve;
         }),
-      login: loginNotUsed,
     };
     const { router } = renderRoutes('/adresse-inconnue', { session });
 
@@ -329,7 +334,6 @@ describe('appRoutes', () => {
     let currentUser: CurrentUser | null = null;
     const session = {
       getCurrentUser: async () => currentUser,
-      login: loginNotUsed,
     };
     const { router, queryClient } = renderRoutes('/rejoindre#7KQ2M-9XMAT', { session });
 
@@ -351,7 +355,7 @@ describe('appRoutes', () => {
   it('signs in with the keyboard only and returns to the requested page', async () => {
     const user = userEvent.setup();
     const { router } = renderRoutes('/rejoindre#7KQ2M-9XMAT', {
-      session: createMockSessionRepository(null, undefined, { loginDelayMs: 0 }),
+      ...signedOutVisitor(),
     });
     await screen.findByRole('heading', { name: 'Connexion' });
 
@@ -370,7 +374,7 @@ describe('appRoutes', () => {
   it('puts the focus on the first empty field, whose error is then read', async () => {
     const user = userEvent.setup();
     const { router } = renderRoutes('/connexion', {
-      session: createMockSessionRepository(null, undefined, { loginDelayMs: 0 }),
+      ...signedOutVisitor(),
     });
     await screen.findByRole('heading', { name: 'Connexion' });
 
@@ -385,7 +389,7 @@ describe('appRoutes', () => {
   it('announces wrong credentials without saying which field is wrong', async () => {
     const user = userEvent.setup();
     const { router } = renderRoutes('/connexion', {
-      session: createMockSessionRepository(null, undefined, { loginDelayMs: 0 }),
+      ...signedOutVisitor(),
     });
     await screen.findByRole('heading', { name: 'Connexion' });
 
@@ -398,6 +402,45 @@ describe('appRoutes', () => {
     expect(screen.getByLabelText(/Adresse e-mail/)).not.toHaveAttribute('aria-invalid');
     expect(screen.getByLabelText(/Mot de passe/)).not.toHaveAttribute('aria-invalid');
     expect(router.state.location.pathname).toBe('/connexion');
+    router.dispose();
+  });
+
+  it('creates an account with the keyboard only, then arrives on the campaign list', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/inscription', signedOutVisitor());
+    await screen.findByRole('heading', { name: 'Créer un compte' });
+
+    await user.tab();
+    expect(screen.getByLabelText(/^Pseudo/)).toHaveFocus();
+    await user.keyboard('NouvelleRecrue');
+    await user.tab();
+    await user.keyboard('recrue@example.test');
+    await user.tab();
+    expect(screen.getByLabelText(/^Mot de passe/)).toHaveFocus();
+    await user.keyboard('Lanterne-2026!');
+    await user.tab();
+    expect(screen.getByLabelText(/^Confirmer le mot de passe/)).toHaveFocus();
+    await user.keyboard('Lanterne-2026!{Enter}');
+
+    expect(await screen.findByRole('heading', { name: 'Mes campagnes' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/campagnes');
+    router.dispose();
+  });
+
+  it('announces a taken pseudo under its field, whatever its case, with the focus on it', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/inscription', signedOutVisitor());
+    await screen.findByRole('heading', { name: 'Créer un compte' });
+
+    await user.type(screen.getByLabelText(/^Pseudo/), 'rolePLAYmaster');
+    await user.type(screen.getByLabelText(/^Adresse e-mail/), 'recrue@example.test');
+    await user.type(screen.getByLabelText(/^Mot de passe/), 'Lanterne-2026!');
+    await user.type(screen.getByLabelText(/^Confirmer le mot de passe/), 'Lanterne-2026!{Enter}');
+
+    const pseudo = screen.getByLabelText(/^Pseudo/);
+    await waitFor(() => expect(pseudo).toHaveFocus());
+    expect(pseudo).toHaveAccessibleDescription(/Ce pseudo est déjà utilisé\./);
+    expect(router.state.location.pathname).toBe('/inscription');
     router.dispose();
   });
 

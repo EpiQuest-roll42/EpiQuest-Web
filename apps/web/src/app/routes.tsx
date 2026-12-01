@@ -32,7 +32,7 @@ export const appRoutes: RouteObject[] = [
               {
                 path: 'inscription',
                 element: <RegisterView />,
-                handle: { title: 'Inscription' } satisfies RouteHandle,
+                handle: { title: 'Créer un compte' } satisfies RouteHandle,
               },
             ],
           },

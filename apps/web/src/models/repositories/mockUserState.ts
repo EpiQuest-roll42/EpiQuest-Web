@@ -26,6 +26,12 @@ export function createMockUserState(currentUser: CurrentUser | null = MOCK_USER)
   };
 }
 
+export function createSignedOutMockUserState(): MockUserState {
+  const state = createMockUserState();
+  state.currentUserId = null;
+  return state;
+}
+
 export function findMockUserByEmail(
   state: MockUserState,
   email: string,

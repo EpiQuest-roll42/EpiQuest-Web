@@ -7,7 +7,8 @@ import { RepositoriesProvider } from '../app/RepositoriesProvider';
 import type { CurrentUser, LoginInput, Problem } from '../models/api/schema';
 import { ApiError } from '../models/repositories/ApiError';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import type { SessionRepository } from '../models/repositories/SessionRepository';
+import type { AuthRepository } from '../models/repositories/AuthRepository';
+import type { Repositories } from '../models/repositories/Repositories';
 import {
   INVALID_CREDENTIALS_MESSAGE,
   LOGIN_FAILED_MESSAGE,
@@ -30,25 +31,33 @@ function problem(status: number, errors?: Problem['errors']): Problem {
   return { type: '/problems/test', title: 'Test', status, ...(errors ? { errors } : {}) };
 }
 
-function createSession(login: SessionRepository['login']): SessionRepository {
+function createAccount(login: AuthRepository['login']): Pick<Repositories, 'auth' | 'session'> {
   let currentUser: CurrentUser | null = null;
   return {
-    getCurrentUser: async () => currentUser,
-    login: async (input) => {
-      const signedIn = await login(input);
-      currentUser = signedIn;
-      return signedIn;
+    session: { getCurrentUser: async () => currentUser },
+    auth: {
+      login: async (input) => {
+        const signedIn = await login(input);
+        currentUser = signedIn;
+        return signedIn;
+      },
+      register: async () => {
+        throw new Error('register is not used by the login ViewModel.');
+      },
+      logout: async () => {
+        throw new Error('logout is not used by the login ViewModel.');
+      },
     },
   };
 }
 
 function renderLogin(
-  login: SessionRepository['login'],
+  login: AuthRepository['login'],
   { initialEntry = { pathname: '/connexion' } as { pathname: string; state?: unknown } } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-  const repositories = { campaigns: createMockCampaignRepository(), session: createSession(login) };
+  const repositories = { campaigns: createMockCampaignRepository(), ...createAccount(login) };
   const visited: string[] = [];
 
   function LocationProbe() {
@@ -101,7 +110,7 @@ describe('useLogin', () => {
   });
 
   it('flags the empty fields as required and sends nothing', () => {
-    const login = vi.fn<SessionRepository['login']>();
+    const login = vi.fn<AuthRepository['login']>();
     const { result } = renderLogin(login);
 
     act(() => result.current.submit());
@@ -112,7 +121,7 @@ describe('useLogin', () => {
   });
 
   it('treats an address made of spaces as empty, but never trims the password', async () => {
-    const login = vi.fn<SessionRepository['login']>(() => new Promise(() => {}));
+    const login = vi.fn<AuthRepository['login']>(() => new Promise(() => {}));
     const { result } = renderLogin(login);
 
     fillIn(result, { email: '   ', password: '  ' });
@@ -130,7 +139,7 @@ describe('useLogin', () => {
   });
 
   it('is sending while the repository answers, and ignores a second submit', async () => {
-    const login = vi.fn<SessionRepository['login']>(() => new Promise(() => {}));
+    const login = vi.fn<AuthRepository['login']>(() => new Promise(() => {}));
     const { result } = renderLogin(login);
     fillIn(result, { email: user.email, password: TEST_PASSWORD });
 
@@ -144,7 +153,7 @@ describe('useLogin', () => {
   });
 
   it('shows the 400 field errors under each field', async () => {
-    const login = vi.fn<SessionRepository['login']>(async () => {
+    const login = vi.fn<AuthRepository['login']>(async () => {
       throw new ApiError(problem(400, [{ field: 'email', code: 'invalid_format' }]));
     });
     const { result } = renderLogin(login);
@@ -158,7 +167,7 @@ describe('useLogin', () => {
   });
 
   it('shows a single message for a 401, which does not say which field is wrong', async () => {
-    const login = vi.fn<SessionRepository['login']>(async () => {
+    const login = vi.fn<AuthRepository['login']>(async () => {
       throw new ApiError(problem(401));
     });
     const { result } = renderLogin(login);
@@ -172,7 +181,7 @@ describe('useLogin', () => {
   });
 
   it('asks to wait after a 429', async () => {
-    const login = vi.fn<SessionRepository['login']>(async () => {
+    const login = vi.fn<AuthRepository['login']>(async () => {
       throw new ApiError(problem(429));
     });
     const { result } = renderLogin(login);
@@ -184,7 +193,7 @@ describe('useLogin', () => {
   });
 
   it('shows a generic message for a network error, without its technical text', async () => {
-    const login = vi.fn<SessionRepository['login']>(async () => {
+    const login = vi.fn<AuthRepository['login']>(async () => {
       throw new TypeError('Failed to fetch');
     });
     const { result } = renderLogin(login);
@@ -196,7 +205,7 @@ describe('useLogin', () => {
   });
 
   it('removes the previous API error when a new check fails', async () => {
-    const login = vi.fn<SessionRepository['login']>(async () => {
+    const login = vi.fn<AuthRepository['login']>(async () => {
       throw new ApiError(problem(401));
     });
     const { result } = renderLogin(login);
@@ -250,7 +259,7 @@ describe('useLogin', () => {
   });
 
   it('asks for the focus on the field named by a 400', async () => {
-    const login = vi.fn<SessionRepository['login']>(async () => {
+    const login = vi.fn<AuthRepository['login']>(async () => {
       throw new ApiError(
         problem(400, [{ field: 'password', code: 'too_long', params: { max: 128 } }]),
       );
@@ -264,7 +273,7 @@ describe('useLogin', () => {
   });
 
   it.each([401, 429])('asks for the focus on the form error after a %i', async (status) => {
-    const login = vi.fn<SessionRepository['login']>(async () => {
+    const login = vi.fn<AuthRepository['login']>(async () => {
       throw new ApiError(problem(status));
     });
     const { result } = renderLogin(login);
@@ -277,7 +286,7 @@ describe('useLogin', () => {
 
   it('does not ask again for the previous error when a new submit starts', async () => {
     let attempt = 0;
-    const login = vi.fn<SessionRepository['login']>(() => {
+    const login = vi.fn<AuthRepository['login']>(() => {
       attempt += 1;
       return attempt === 1 ? Promise.reject(new ApiError(problem(401))) : new Promise(() => {});
     });
@@ -294,7 +303,7 @@ describe('useLogin', () => {
   });
 
   it('invalidates the session after signing in, then goes to the requested page', async () => {
-    const login = vi.fn<SessionRepository['login']>(async () => user);
+    const login = vi.fn<AuthRepository['login']>(async () => user);
     const { result, invalidate, currentPath } = renderLogin(login, {
       initialEntry: { pathname: '/connexion', state: { returnTo: '/rejoindre#7KQ2M-9XMAT' } },
     });

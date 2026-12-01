@@ -7,7 +7,7 @@ import { renderRoute } from './renderRoute';
 
 const ROUTES = [
   { path: '/connexion', heading: 'Connexion', anonymous: true },
-  { path: '/inscription', heading: 'Inscription', anonymous: true },
+  { path: '/inscription', heading: 'Créer un compte', anonymous: true },
   { path: '/campagnes', heading: 'Mes campagnes', anonymous: false },
   {
     path: '/campagnes/0b6f1c2e-2f7d-4c55-9a0e-6f1d2c3b4a5e',
