@@ -405,6 +405,45 @@ describe('appRoutes', () => {
     router.dispose();
   });
 
+  it('creates an account with the keyboard only, then arrives on the campaign list', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/inscription', signedOutVisitor());
+    await screen.findByRole('heading', { name: 'Créer un compte' });
+
+    await user.tab();
+    expect(screen.getByLabelText(/^Pseudo/)).toHaveFocus();
+    await user.keyboard('NouvelleRecrue');
+    await user.tab();
+    await user.keyboard('recrue@example.test');
+    await user.tab();
+    expect(screen.getByLabelText(/^Mot de passe/)).toHaveFocus();
+    await user.keyboard('Lanterne-2026!');
+    await user.tab();
+    expect(screen.getByLabelText(/^Confirmer le mot de passe/)).toHaveFocus();
+    await user.keyboard('Lanterne-2026!{Enter}');
+
+    expect(await screen.findByRole('heading', { name: 'Mes campagnes' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/campagnes');
+    router.dispose();
+  });
+
+  it('announces a taken pseudo under its field, whatever its case, with the focus on it', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/inscription', signedOutVisitor());
+    await screen.findByRole('heading', { name: 'Créer un compte' });
+
+    await user.type(screen.getByLabelText(/^Pseudo/), 'rolePLAYmaster');
+    await user.type(screen.getByLabelText(/^Adresse e-mail/), 'recrue@example.test');
+    await user.type(screen.getByLabelText(/^Mot de passe/), 'Lanterne-2026!');
+    await user.type(screen.getByLabelText(/^Confirmer le mot de passe/), 'Lanterne-2026!{Enter}');
+
+    const pseudo = screen.getByLabelText(/^Pseudo/);
+    await waitFor(() => expect(pseudo).toHaveFocus());
+    expect(pseudo).toHaveAccessibleDescription(/Ce pseudo est déjà utilisé\./);
+    expect(router.state.location.pathname).toBe('/inscription');
+    router.dispose();
+  });
+
   it('does not move focus on first load and focuses the new heading after keyboard navigation', async () => {
     const user = userEvent.setup();
     const { router } = renderRoutes('/campagnes');

@@ -10,6 +10,7 @@ import type { AuthRepository } from '../models/repositories/AuthRepository';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import type { Repositories } from '../models/repositories/Repositories';
 import {
+  USERNAME_FORMAT_MESSAGE,
   PASSWORDS_DIFFER_MESSAGE,
   REGISTER_FAILED_MESSAGE,
   TOO_MANY_ATTEMPTS_MESSAGE,
@@ -138,6 +139,35 @@ describe('useRegister', () => {
     expect(result.current.confirmPasswordError).toBe('Ce champ est obligatoire.');
     expect(result.current.focusRequest).toEqual({ target: 'username' });
     expect(register).not.toHaveBeenCalled();
+  });
+
+  it.each(['Aël_99', 'Arwen du Nord', 'arwen-du-nord'])(
+    'refuses the pseudo %s, outside the format of the contract, before sending',
+    (username) => {
+      const register = vi.fn<AuthRepository['register']>();
+      const { result } = renderRegister(register);
+
+      fillIn(result, { ...VALID_FORM, username });
+      act(() => result.current.submit());
+
+      expect(result.current.usernameError).toBe(USERNAME_FORMAT_MESSAGE);
+      expect(result.current.focusRequest).toEqual({ target: 'username' });
+      expect(register).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts a pseudo with letters, digits and underscores, and checks its length first', async () => {
+    const register = vi.fn<AuthRepository['register']>(() => new Promise(() => {}));
+    const { result } = renderRegister(register);
+
+    fillIn(result, { ...VALID_FORM, username: 'é' });
+    act(() => result.current.submit());
+    expect(result.current.usernameError).toBe('Au moins 3 caractères.');
+
+    fillIn(result, { username: 'Arwen_du_Nord2' });
+    act(() => result.current.submit());
+    expect(result.current.usernameError).toBeNull();
+    await waitFor(() => expect(register).toHaveBeenCalledOnce());
   });
 
   it('checks the lengths of the contract before sending', () => {

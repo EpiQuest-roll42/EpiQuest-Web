@@ -77,7 +77,7 @@ export function RegisterView() {
           value={username}
           onChange={setUsername}
           autoComplete="username"
-          help="3 à 20 caractères : lettres, chiffres et _."
+          help="3 à 20 caractères : lettres sans accent, chiffres et _."
           error={usernameError}
         />
 
@@ -102,6 +102,7 @@ export function RegisterView() {
           value={password}
           onChange={setPassword}
           autoComplete="new-password"
+          help="12 à 128 caractères."
           describedBy={`${strengthId} ${requirementsId}`}
           error={passwordError}
         />

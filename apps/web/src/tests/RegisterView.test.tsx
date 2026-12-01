@@ -72,13 +72,16 @@ describe('RegisterView', () => {
     expect(state.setPassword).not.toHaveBeenCalled();
   });
 
-  it('shows the rule of the pseudo before any error', () => {
+  it('shows the rules of the contract before any error, in the description of each field (WCAG 3.3.2)', () => {
     mockedUseRegister.mockReturnValue(createScreenState());
 
     render(<RegisterView />);
 
     expect(screen.getByLabelText(/^Pseudo/)).toHaveAccessibleDescription(
-      '3 à 20 caractères : lettres, chiffres et _.',
+      '3 à 20 caractères : lettres sans accent, chiffres et _.',
+    );
+    expect(screen.getByLabelText(/^Mot de passe/)).toHaveAccessibleDescription(
+      /^12 à 128 caractères\./,
     );
   });
 

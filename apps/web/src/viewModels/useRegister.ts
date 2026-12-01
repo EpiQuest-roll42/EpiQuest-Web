@@ -26,6 +26,9 @@ import { currentUserQueryKey, useSession } from './useSession';
 export { TOO_MANY_ATTEMPTS_MESSAGE } from './formErrors';
 export const REGISTER_FAILED_MESSAGE = 'Inscription impossible pour le moment. Réessayez.';
 export const PASSWORDS_DIFFER_MESSAGE = 'Les deux mots de passe ne sont pas identiques.';
+export const USERNAME_FORMAT_MESSAGE = 'Uniquement des lettres sans accent, des chiffres et _.';
+
+const USERNAME_PATTERN = /^[a-zA-Z0-9_]+$/;
 
 const REGISTER_FIELDS = [
   'username',
@@ -81,6 +84,14 @@ function checkLength(
   return null;
 }
 
+function checkUsername(username: string): string | null {
+  const lengthError = checkLength('username', username, USERNAME_LENGTH);
+  if (lengthError !== null) {
+    return lengthError;
+  }
+  return USERNAME_PATTERN.test(username) ? null : USERNAME_FORMAT_MESSAGE;
+}
+
 function checkConfirmation(password: string, confirmPassword: string): string | null {
   if (confirmPassword === '') {
     return describeFieldError({ field: 'confirmPassword', code: 'required' });
@@ -90,7 +101,7 @@ function checkConfirmation(password: string, confirmPassword: string): string | 
 
 function checkFields(input: RegisterInput, confirmPassword: string): FieldErrors<FormField> {
   return {
-    username: checkLength('username', input.username, USERNAME_LENGTH),
+    username: checkUsername(input.username),
     email: input.email === '' ? describeFieldError({ field: 'email', code: 'required' }) : null,
     password: checkLength('password', input.password, PASSWORD_LENGTH),
     confirmPassword: checkConfirmation(input.password, confirmPassword),
