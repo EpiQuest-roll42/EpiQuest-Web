@@ -6,10 +6,10 @@ import { Suspense } from 'react';
 import { isRouteHandle } from '../RouteHandle';
 import { RouteStatusRegion } from './RouteStatusRegion';
 import { RouteLoadingFallback } from './RouteLoadingFallback';
-import { useThemePreferenceStorage } from '../useThemePreferenceStorage';
-import { useThemePreference } from '../../viewModels/useThemePreference';
-import { applyThemePreference } from '../themePreferenceDom';
-import { Button } from '../../components/Button';
+import { useThemePalette } from '../useThemePalette';
+import { LanternLogo } from '../../components/LanternLogo';
+import { ThemeToggle } from '../../components/ThemeToggle';
+import styles from './AppLayout.module.css';
 
 export function DocumentTitleManager() {
   const matches = useMatches();
@@ -30,16 +30,7 @@ export function DocumentTitleManager() {
 
 export function AppLayout() {
   const mainRef = useRef<HTMLElement>(null);
-  const { storage, initialPreference } = useThemePreferenceStorage();
-  const { palette, chosenPalette, choosePalette } = useThemePreference(storage, {
-    initialPreference,
-  });
-
-  useEffect(() => {
-    applyThemePreference(chosenPalette, document.documentElement);
-  }, [chosenPalette]);
-
-  useEffect(() => () => document.documentElement.removeAttribute('data-theme'), []);
+  const { palette, choosePalette } = useThemePalette();
 
   function focusMain(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -52,27 +43,34 @@ export function AppLayout() {
         Aller au contenu
       </a>
 
-      <header>
-        <Link to="/campagnes">Lanterne</Link>
-        <Button
-          variant="secondary"
-          pressed={palette === 'table'}
-          onClick={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
-        >
-          Palette table de jeu
-        </Button>
-      </header>
+      <header className={styles.header}>
+        <Link to="/campagnes" className={styles.brand}>
+          <LanternLogo className={styles.brandLogo} />
+          <span className={styles.brandName}>Lanterne</span>
+        </Link>
 
-      <nav aria-label="Navigation principale">
-        <ul>
-          <li>
-            <NavLink to="/campagnes">Mes campagnes</NavLink>
-          </li>
-          <li>
-            <NavLink to="/rejoindre">Rejoindre une campagne</NavLink>
-          </li>
-        </ul>
-      </nav>
+        <nav aria-label="Navigation principale" className={styles.nav}>
+          <ul className={styles.navList}>
+            <li>
+              <NavLink to="/campagnes" className={styles.navLink}>
+                Mes campagnes
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/rejoindre" className={styles.navLink}>
+                Rejoindre une campagne
+              </NavLink>
+            </li>
+          </ul>
+        </nav>
+
+        <div className={styles.actions}>
+          <ThemeToggle
+            isTablePalette={palette === 'table'}
+            onToggle={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
+          />
+        </div>
+      </header>
 
       <main id="contenu-principal" ref={mainRef} tabIndex={-1}>
         <RouteStatusRegion />

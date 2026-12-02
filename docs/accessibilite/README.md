@@ -44,8 +44,9 @@ Elles sont lancées par `pnpm test`, donc à chaque pull request par la CI : une
 
 1. Zoom du navigateur à 200 % (Ctrl et +) : aucun texte ne doit être coupé, masqué ou superposé.
 2. Outils de développement, mode responsive, largeur de **320 px** : aucun défilement horizontal. Pour le vérifier, taper dans la console :
-   `document.documentElement.scrollWidth <= window.innerWidth` (doit afficher `true`).
-3. Firefox, zoom du texte seul (Affichage > Zoom > Zoom texte seulement), à 200 % : le texte grandit, rien ne se chevauche.
+   `document.documentElement.scrollWidth <= document.documentElement.clientWidth` (doit afficher `true`). `clientWidth` ne compte pas la barre de défilement, contrairement à `window.innerWidth`, qui afficherait `true` même avec un défilement horizontal de la largeur de la barre.
+3. Fenêtre de **1 280 px** zoomée à **400 %** (la page fait alors 320 px), avec la barre de défilement classique d'un ordinateur : aucun défilement horizontal, avec la même commande. Le mode responsive ne suffit pas, car sa barre de défilement est superposée au contenu, comme sur un téléphone : il ne montre pas une page qui ne tient qu'en 320 px pleins.
+4. Firefox, zoom du texte seul (Affichage > Zoom > Zoom texte seulement), à 200 % : le texte grandit, rien ne se chevauche.
 
 ### 2.3 Lecteur d'écran (NVDA ou Orca)
 
@@ -100,7 +101,8 @@ Les animations de dés désactivables, exigées par le sujet, reposent sur `pref
 - **Les contrastes sur la carte** (texte sur image, pions sur le fond de carte) ne sont pas vérifiables à partir des variables : à contrôler quand la carte existera (#17).
 - **À l'ouverture de la vue joueurs** dans une nouvelle fenêtre, la palette du MJ peut s'afficher un instant avant la palette « table de jeu » (#18).
 - **L'état désactivé** des boutons n'est pas défini par la charte (opacité réduite, voir [composants.md](../technique/composants.md#limites-connues)).
-- **Le bouton « Réessayer »** de la liste des campagnes est encore un `<button>` écrit à la main, pas le composant `Button`.
+- **Le bouton « Réessayer »** de la liste des campagnes est le composant `Button` : pendant la nouvelle tentative, c'est lui qui annonce « Chargement en cours », et la région de statut de la page reste vide pour ne pas l'annoncer deux fois.
+- **Les liens de la liste des campagnes** (titre et actions de chaque carte, « Rejoindre une campagne », « Créer une campagne ») sont des `<a href>` : une View n'importe pas `react-router`, donc ils rechargent la page au lieu de naviguer dans l'application.
 - **L'anneau de focus** suit la charte (espace de 2 px, anneau de 3 px), et non « anneau de 2 px, décalage de 2 px » écrit dans l'issue #77 : c'est la charte qui fait foi.
 
 ## 5. Déclaration d'accessibilité (ébauche)

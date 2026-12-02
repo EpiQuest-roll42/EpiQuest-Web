@@ -6,12 +6,19 @@ type Use = 'texte' | 'graphique' | 'non';
 
 interface NodeFileSystem {
   readFileSync(path: URL, encoding: 'utf8'): string;
+  readdirSync(path: string, options: { recursive: true }): string[];
 }
-const { readFileSync } = (
-  globalThis as unknown as {
-    process: { getBuiltinModule(id: 'node:fs'): NodeFileSystem };
-  }
-).process.getBuiltinModule('node:fs');
+interface NodeUrl {
+  fileURLToPath(url: string): string;
+}
+const { process } = globalThis as unknown as {
+  process: {
+    getBuiltinModule(id: 'node:fs'): NodeFileSystem;
+    getBuiltinModule(id: 'node:url'): NodeUrl;
+  };
+};
+const { readFileSync, readdirSync } = process.getBuiltinModule('node:fs');
+const { fileURLToPath } = process.getBuiltinModule('node:url');
 
 function readSource(relativePath: string): string {
   return readFileSync(new URL(relativePath, import.meta.url), 'utf8');
@@ -20,9 +27,16 @@ function readSource(relativePath: string): string {
 const tokensCss = readSource('../theme/tokens.css');
 const baseCss = readSource('../theme/base.css');
 const componentsCss = readSource('../theme/components.css');
-const fontsCss = readSource('../theme/fonts.css');
-const indexCss = readSource('../index.css');
 const css = stripComments(tokensCss);
+
+function sourcePath(relativePath: string): string {
+  return fileURLToPath(new URL(relativePath, import.meta.url).href);
+}
+
+const styleSheets = readdirSync(sourcePath('../'), { recursive: true })
+  .map((path) => path.replaceAll('\\', '/'))
+  .filter((path) => path.endsWith('.css'))
+  .map((path) => ({ path, source: stripComments(readSource(`../${path}`)) }));
 
 function value(declarations: Declarations, name: string): string {
   const declared = declarations[name];
@@ -407,10 +421,35 @@ describe('charter scales', () => {
 });
 
 describe('charter components', () => {
+  it('draws controls 48 px high, above the 44 px minimum target of the charter', () => {
+    const scales = readBlock(css, ':root', 1);
+
+    expect(value(scales, 'control-height')).toBe('3rem');
+    expect(parseFloat(value(scales, 'control-height'))).toBeGreaterThanOrEqual(
+      parseFloat(value(scales, 'target-min-size')),
+    );
+    expect(readCssDeclarations(componentsCss, '.button')).toMatchObject({
+      'box-sizing': 'border-box',
+      'min-height': 'var(--control-height)',
+    });
+    expect(readCssDeclarations(componentsCss, '.field__input')).toMatchObject({
+      'box-sizing': 'border-box',
+      'min-height': 'var(--control-height)',
+    });
+  });
+
+  it('writes field labels at the charter label size, smaller than the typed text', () => {
+    const scales = readBlock(css, ':root', 1);
+
+    expect(value(scales, 'font-size-label')).toBe('0.875rem');
+    expect(readCssDeclarations(componentsCss, '.field__label')).toMatchObject({
+      'font-size': 'var(--font-size-label)',
+    });
+  });
+
   it('gives every button the minimum target size, and the charter variants', () => {
     expect(readCssDeclarations(componentsCss, '.button')).toMatchObject({
       'min-width': 'var(--target-min-size)',
-      'min-height': 'var(--target-min-size)',
     });
     expect(readCssDeclarations(componentsCss, '.button--primary')).toMatchObject({
       color: 'var(--text-on-accent)',
@@ -430,7 +469,6 @@ describe('charter components', () => {
 
   it('draws a field with a visible border, thicker and in danger color when invalid', () => {
     expect(readCssDeclarations(componentsCss, '.field__input')).toMatchObject({
-      'min-height': 'var(--target-min-size)',
       border: '1px solid var(--border-default)',
       color: 'var(--text-primary)',
       background: 'var(--bg-surface)',
@@ -457,6 +495,14 @@ describe('charter components', () => {
     expect(readCssDeclarations(componentsCss, '.token--enemy')).toMatchObject({
       'border-radius': 'var(--radius-small)',
       background: 'var(--team-enemy)',
+    });
+  });
+});
+
+describe('lantern logo', () => {
+  it('colors the flame with brand/flame, the decorative color of the charter', () => {
+    expect(readCssDeclarations(componentsCss, '.lantern-logo__flame')).toMatchObject({
+      fill: 'var(--brand-flame)',
     });
   });
 });
@@ -488,13 +534,19 @@ describe('focus', () => {
   });
 
   it('has no sticky or fixed element that could hide the focused one (WCAG 2.4.11)', () => {
-    for (const [file, source] of Object.entries(styleSources)) {
-      expect(stripComments(source), file).not.toMatch(/position\s*:\s*(sticky|fixed)/);
+    for (const { path, source } of styleSheets) {
+      expect(source, path).not.toMatch(/position\s*:\s*(sticky|fixed)/);
     }
   });
 });
 
 describe('reduced motion', () => {
+  it('turns the palette icon with the animation duration, which is 0 on prefers-reduced-motion', () => {
+    expect(readCssDeclarations(componentsCss, '.theme-toggle .button__icon')).toMatchObject({
+      animation: 'theme-toggle-turn var(--duration-animation) ease-out',
+    });
+  });
+
   it('animates by default and sets the animation duration to 0 on prefers-reduced-motion', () => {
     const scales = readBlock(css, ':root', 1);
     const reduced = readMediaBlock(css, '(prefers-reduced-motion: reduce)', ':root');
@@ -505,15 +557,28 @@ describe('reduced motion', () => {
 });
 
 describe('global styles', () => {
-  it('takes every color from the charter variables', () => {
-    for (const source of [baseCss, componentsCss, indexCss, fontsCss]) {
-      expect(stripComments(source)).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+  it('finds the global style sheets and the screen style sheets', () => {
+    const paths = styleSheets.map(({ path }) => path);
+
+    expect(paths).toEqual(expect.arrayContaining(['index.css', 'theme/tokens.css']));
+  });
+
+  it('takes every color from the charter variables, in every style sheet but the tokens', () => {
+    for (const { path, source } of styleSheets) {
+      if (path === 'theme/tokens.css') {
+        continue;
+      }
+      expect(source, path).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
     }
   });
 
+  it('lets the page narrow with the window, so a scrollbar never adds a horizontal scroll (WCAG 1.4.10)', () => {
+    expect(readCssDeclarations(stripComments(baseCss), 'body')).not.toHaveProperty('min-width');
+  });
+
   it('loads fonts from the application, never from a third party', () => {
-    for (const source of [fontsCss, indexCss, baseCss, componentsCss, tokensCss]) {
-      expect(stripComments(source)).not.toMatch(/https?:|fonts\.googleapis|fonts\.gstatic/);
+    for (const { path, source } of styleSheets) {
+      expect(source, path).not.toMatch(/https?:|fonts\.googleapis|fonts\.gstatic/);
     }
   });
 });

@@ -5,7 +5,11 @@ import { createMockDiceRepository } from '../models/repositories/mockDiceReposit
 import { createMockMapRepository } from '../models/repositories/mockMapRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createMockSrdRepository } from '../models/repositories/mockSrdRepository';
-import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
+import {
+  MOCK_DEMO_CAMPAIGN_CHARACTERS,
+  MOCK_DEMO_CHARACTER,
+  MOCK_DEMO_IDS,
+} from '../models/repositories/mockDemoData';
 
 describe('mock demonstration data', () => {
   it('connects the user, campaign, character, SRD, map, and dice fixtures', async () => {
@@ -43,5 +47,27 @@ describe('mock demonstration data', () => {
     await expect(maps.listMaps(MOCK_DEMO_IDS.playerCampaign)).resolves.toMatchObject({
       items: [{ id: MOCK_DEMO_IDS.map }],
     });
+  });
+
+  it('gives every character shown in the campaign list its sheet, in the same campaign', async () => {
+    const campaigns = createMockCampaignRepository();
+    const characters = createMockCharacterRepository();
+
+    const { items } = await campaigns.list({ role: 'player', limit: 100 });
+    const shownCharacters = items.flatMap((campaign) =>
+      campaign.myCharacter ? [{ campaign, character: campaign.myCharacter }] : [],
+    );
+
+    expect(shownCharacters).toHaveLength(MOCK_DEMO_CAMPAIGN_CHARACTERS.length);
+    for (const { campaign, character } of shownCharacters) {
+      await expect(characters.get(character.id)).resolves.toMatchObject({
+        name: character.name,
+        status: character.status,
+        level: character.level,
+        species: character.species,
+        class: character.class,
+        campaign: { id: campaign.id, name: campaign.name },
+      });
+    }
   });
 });

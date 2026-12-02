@@ -35,5 +35,16 @@ export function createRepositoriesWithList(list: CampaignRepository['list']): Re
         return null;
       },
     },
+    auth: {
+      async login() {
+        throw new Error('login is not used by the campaign-list ViewModel.');
+      },
+      async register() {
+        throw new Error('register is not used by the campaign-list ViewModel.');
+      },
+      async logout() {
+        throw new Error('logout is not used by the campaign-list ViewModel.');
+      },
+    },
   };
 }

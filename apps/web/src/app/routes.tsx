@@ -1,9 +1,11 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { RequireAuthentication } from './RequireAuthentication';
 import { AppLayout } from './layout/AppLayout';
+import { AuthLayout } from './layout/AuthLayout';
 import { PlayerDisplayLayout } from './layout/PlayerDisplayLayout';
 import { RouteHydrateFallback } from './layout/RouteHydrateFallback';
 import { RouteTitleLayout } from './layout/RouteTitleLayout';
+import { ThemePreferenceLayout } from './layout/ThemePreferenceLayout';
 import type { RouteHandle } from './RouteHandle';
 import { CampaignListView } from '../views/CampaignListView';
 import { JoinCampaignView } from '../views/JoinCampaignView';
@@ -17,55 +19,65 @@ export const appRoutes: RouteObject[] = [
     HydrateFallback: RouteHydrateFallback,
     children: [
       {
-        path: '/',
-        element: <AppLayout />,
+        element: <ThemePreferenceLayout />,
         children: [
           {
-            index: true,
-            element: <Navigate to="/campagnes" replace />,
-          },
-          {
-            path: 'connexion',
-            element: <LoginView />,
-            handle: { title: 'Connexion' } satisfies RouteHandle,
-          },
-          {
-            path: 'inscription',
-            element: <RegisterView />,
-            handle: { title: 'Inscription' } satisfies RouteHandle,
-          },
-          {
-            path: 'campagnes',
-            element: <RequireAuthentication />,
+            element: <AuthLayout />,
             children: [
               {
-                index: true,
-                element: <CampaignListView />,
-                handle: { title: 'Mes campagnes' } satisfies RouteHandle,
+                path: 'connexion',
+                element: <LoginView />,
+                handle: { title: 'Connexion' } satisfies RouteHandle,
               },
               {
-                path: ':campaignId',
-                lazy: async () => {
-                  const { GameMasterView } = await import('../views/GameMasterView');
-                  return { Component: GameMasterView };
-                },
-                handle: { title: 'Campagne' } satisfies RouteHandle,
+                path: 'inscription',
+                element: <RegisterView />,
+                handle: { title: 'Créer un compte' } satisfies RouteHandle,
               },
             ],
           },
           {
-            path: 'rejoindre',
-            element: (
-              <RequireAuthentication>
-                <JoinCampaignView />
-              </RequireAuthentication>
-            ),
-            handle: { title: 'Rejoindre une campagne' } satisfies RouteHandle,
-          },
-          {
-            path: '*',
-            element: <NotFoundView />,
-            handle: { title: 'Page introuvable' } satisfies RouteHandle,
+            path: '/',
+            element: <AppLayout />,
+            children: [
+              {
+                index: true,
+                element: <Navigate to="/campagnes" replace />,
+              },
+              {
+                path: 'campagnes',
+                element: <RequireAuthentication />,
+                children: [
+                  {
+                    index: true,
+                    element: <CampaignListView />,
+                    handle: { title: 'Mes campagnes' } satisfies RouteHandle,
+                  },
+                  {
+                    path: ':campaignId',
+                    lazy: async () => {
+                      const { GameMasterView } = await import('../views/GameMasterView');
+                      return { Component: GameMasterView };
+                    },
+                    handle: { title: 'Campagne' } satisfies RouteHandle,
+                  },
+                ],
+              },
+              {
+                path: 'rejoindre',
+                element: (
+                  <RequireAuthentication>
+                    <JoinCampaignView />
+                  </RequireAuthentication>
+                ),
+                handle: { title: 'Rejoindre une campagne' } satisfies RouteHandle,
+              },
+              {
+                path: '*',
+                element: <NotFoundView />,
+                handle: { title: 'Page introuvable' } satisfies RouteHandle,
+              },
+            ],
           },
         ],
       },

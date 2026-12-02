@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TextField, type TextFieldProps } from '../components/TextField';
 import { expectNoAxeViolationsInBothPalettes } from './axeHelpers';
@@ -148,5 +148,32 @@ describe('TextField', () => {
     );
 
     await expectNoAxeViolationsInBothPalettes(container);
+  });
+
+  it('gives the screen its input through ref, to move the focus there', () => {
+    const ref = createRef<HTMLInputElement>();
+    render(<TextField ref={ref} label="Adresse e-mail" value="" onChange={() => {}} />);
+
+    expect(ref.current).toBe(screen.getByLabelText('Adresse e-mail'));
+  });
+
+  it('adds the descriptions placed outside the field, between its help and its error', () => {
+    render(
+      <>
+        <TextField
+          label="Mot de passe"
+          value=""
+          onChange={() => {}}
+          help="Au moins 12 caractères."
+          describedBy="jauge"
+          error="Ce champ est obligatoire."
+        />
+        <p id="jauge">Robustesse : faible</p>
+      </>,
+    );
+
+    expect(screen.getByLabelText('Mot de passe')).toHaveAccessibleDescription(
+      'Au moins 12 caractères. Robustesse : faible Ce champ est obligatoire.',
+    );
   });
 });

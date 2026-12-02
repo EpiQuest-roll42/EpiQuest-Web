@@ -21,17 +21,17 @@ En P1, le Model renvoie des **données simulées**. En P2, on passe au client HT
 
 ## Les dossiers de `src/`
 
-| Dossier                | Rôle                                                                                                                                                                                                                                                                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`                 | Le **câblage** : point d'entrée, choix de l'implémentation des repositories (`createRepositories`), contexte React, client TanStack Query, routes (`routes.tsx`), mises en page (`layout/`), garde de session, fourniture du stockage de la préférence de palette (`ThemePreferenceStorageProvider`) et application de `data-theme` (`themePreferenceDom`). |
-| `models/api/`          | `schema.d.ts`, les types **générés** depuis le contrat d'API. Ce fichier n'est pas commité.                                                                                                                                                                                                                                                                 |
-| `models/repositories/` | Interfaces par ressource, mocks Auth/User/Character/Dice/Map/SRD, `mock` et `http` pour Campaign/Session, `ApiError`, `apiClient` et `Repositories`.                                                                                                                                                                                                        |
-| `models/preferences/`  | Les préférences de l'utilisateur gardées dans le navigateur : choix de palette (`themePreferenceStorage`) et mode du système (`systemColorScheme`). Pas de version `mock` ni `http` : rien ne passe par l'API. Voir [theme.md](theme.md#le-choix-de-lutilisateur).                                                                                          |
-| `viewModels/`          | Un hook par écran (`useCampaignList`, `useLogin`, `useJoinCampaign`, `usePlayerDisplay`) les hooks partagés `useSession` et `useThemePreference`, et la traduction des codes d'erreur de champ (`fieldErrorMessages`).                                                                                                                                      |
-| `views/`               | Les écrans, un par route (`CampaignListView`, `LoginView`…).                                                                                                                                                                                                                                                                                                |
-| `components/`          | Les composants de la charte : bouton (`Button`), champ (`TextField`), pion (`Token`), décrits dans [composants.md](composants.md).                                                                                                                                                                                                                          |
-| `theme/`               | Les variables de la charte (palettes, typographie, échelles, focus, animations) et les styles globaux, décrits dans [theme.md](theme.md).                                                                                                                                                                                                                   |
-| `tests/`               | Les tests (Vitest, Testing Library et axe).                                                                                                                                                                                                                                                                                                                 |
+| Dossier                | Rôle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`                 | Le **câblage** : point d'entrée, choix de l'implémentation des repositories (`createRepositories`), contexte React, client TanStack Query, routes (`routes.tsx`), mises en page (`layout/`), garde de session, fourniture du stockage de la préférence de palette (`ThemePreferenceStorageProvider`), palette partagée (`ThemePreferenceLayout`, `useThemePalette`) et application de `data-theme` (`themePreferenceDom`).                                                                                                                         |
+| `models/api/`          | `schema.d.ts`, les types **générés** depuis le contrat d'API. Ce fichier n'est pas commité.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `models/repositories/` | Interfaces par ressource, mocks User/Character/Dice/Map/SRD, `mock` et `http` pour Auth/Campaign/Session, `ApiError`, `apiClient` et `Repositories`.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `models/preferences/`  | Les préférences de l'utilisateur gardées dans le navigateur : choix de palette (`themePreferenceStorage`) et mode du système (`systemColorScheme`). Pas de version `mock` ni `http` : rien ne passe par l'API. Voir [theme.md](theme.md#le-choix-de-lutilisateur).                                                                                                                                                                                                                                                                                 |
+| `viewModels/`          | Un hook par écran (`useCampaignList`, `useLogin`, `useRegister`, `useJoinCampaign`, `usePlayerDisplay`), le formulaire de code d'invitation de la liste des campagnes (`useInvitationCodeForm`), les adresses des écrans d'une campagne (`campaignPaths`), les hooks partagés `useSession` et `useThemePreference`, la traduction des codes d'erreur de champ (`fieldErrorMessages`), les erreurs et le focus des formulaires (`formErrors`), la jauge du mot de passe (`passwordStrength`) et la page où revenir après la connexion (`returnTo`). |
+| `views/`               | Les écrans, un par route (`CampaignListView`, `LoginView`…).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `components/`          | Les composants de la charte : bouton (`Button`), champ (`TextField`), pion (`Token`), bascule de palette (`ThemeToggle`), décrits dans [composants.md](composants.md).                                                                                                                                                                                                                                                                                                                                                                             |
+| `theme/`               | Les variables de la charte (palettes, typographie, échelles, focus, animations) et les styles globaux, décrits dans [theme.md](theme.md).                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `tests/`               | Les tests (Vitest, Testing Library et axe).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Les règles d'import, vérifiées par le lint
 
@@ -71,9 +71,29 @@ L'implémentation des repositories est choisie **à un seul endroit**, `src/app/
 - Les repositories `http` partagent **un seul client** (`models/repositories/apiClient.ts`), qui envoie le cookie de session (`credentials: 'include'`, ADR 0008). La future vue joueurs, elle, utilisera `credentials: 'omit'` et son jeton d'affichage (contrat, `displayAuth`).
 - Vite charge le `.env` de la racine du dépôt (`envDir: '../..'` dans `apps/web/vite.config.ts`), cohérent avec l'emplacement indiqué par `.env.example`.
 
-Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockSessionRepository()`, `createMockSrdRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. Seuls Campaign et Session sont enregistrés dans `createRepositories` : les mocks Auth, User, Character, Dice, Map et SRD restent des factories indépendantes pour le moment.
+Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockSessionRepository()`, `createMockSrdRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. `createRepositories` enregistre Auth, Campaign et Session, et **crée un seul état pour Auth et Session** : se connecter par `auth.login` change l'utilisateur que renvoie `session.getCurrentUser`. Les mocks User, Character, Dice, Map et SRD restent des factories indépendantes pour le moment.
 
 Les mocks incluent un scénario de démonstration fictif défini dans `src/models/repositories/mockDemoData.ts` : l’utilisateur connecté est GM de « La Mine perdue » et joueur dans « Les Brumes du Nord », où son personnage Mira référence les entrées SRD synthétiques. Cette dernière campagne contient aussi une carte « Le vieux phare » avec Mira et une créature, ainsi que des jets de dés prédéfinis. Les données restent en mémoire et chaque repository conserve son propre état.
+
+La liste des campagnes du compte de démo (`mockCampaignRepository`) contient 23 campagnes, pour couvrir les cas de l'écran « Mes campagnes » :
+
+- **Plus d'une page** avec la taille par défaut du contrat (`limit` à 20) : « Charger plus » apparaît sous « Toutes », et la deuxième page contient 3 campagnes. Les filtres « Je suis MJ » (19) et « Je joue » (4) tiennent sur une page.
+- **Les nombres de joueurs** : une campagne MJ sans joueur (« La Crypte du Veilleur ») et une campagne où le compte de démo est le seul joueur (« Les Sentiers de Givre »).
+- **Un joueur sans personnage** (« Le Phare des Noyés », `myCharacter: null`) : la carte n'affiche pas « Ouvrir ma fiche ».
+- **Les longueurs maximales du contrat** : un nom de campagne de 60 caractères, un pseudo de MJ de 20 caractères et un nom de personnage de 60 caractères (« Les Cendres d’Orvalle »).
+
+Chaque personnage affiché sur une carte (Mira, Tobin et Aldérick) a sa fiche dans `mockCharacterRepository`, dans la même campagne : la liste `MOCK_DEMO_CAMPAIGN_CHARACTERS` de `mockDemoData.ts` les relie, et un test le vérifie. Les identifiants ajoutés sont dans les groupes `8100` (campagnes), `8200` (personnages) et `8300` (autres MJ) : ceux que génèrent `create` et la création de personnage restent dans le groupe `8000` et ne peuvent pas les rejoindre.
+
+**Se connecter avec les données simulées** (`VITE_MOCK_SESSION=anonymous`) :
+
+| Adresse e-mail                | Mot de passe              |
+| ----------------------------- | ------------------------- |
+| `roleplaymaster@example.test` | `SuperSecurePassword123!` |
+
+- Ce compte n'existe que dans les données simulées, absentes du build de production : ce n'est pas un secret. C'est le compte de l'état partagé `mockUserState` (`MOCK_USER`, `MOCK_USER_PASSWORD`), exporté par `mockAuthRepository` sous le nom `MOCK_LOGIN` pour les tests. Un compte créé par `register` peut aussi se connecter, puisqu'il est dans le même état.
+- La connexion simulée (`mockAuthRepository.login`) répond comme l'API : 400 avec un code `required` pour un champ vide, **le même 401** pour un mauvais mot de passe et pour une adresse inconnue, 429 après 5 échecs d'affilée (`MOCK_MAX_FAILED_LOGINS`). Dans l'application, elle répond après 300 ms (`MOCK_LOGIN_DELAY_MS`, passé par `createRepositories`), quel que soit le cas, pour qu'on voie l'état « en cours » ; dans les tests, le délai vaut 0 par défaut.
+- Une connexion réussie change l'utilisateur courant de l'état (`currentUserId`) : `session.getCurrentUser()` le renvoie ensuite, comme le ferait le cookie de session. Avec `VITE_MOCK_SESSION=anonymous`, l'état vient de `createSignedOutMockUserState()` : le compte de démonstration existe, mais personne n'est connecté.
+- Dans un test, un visiteur qui doit pouvoir se connecter reçoit les deux repositories du même état : `const state = createSignedOutMockUserState()`, puis `createMockAuthRepository(state)` et `createMockSessionRepository(undefined, state)`.
 
 ## Routing
 
@@ -81,28 +101,42 @@ Le routing utilise React Router 8 en mode « data » (ADR 0011). Les routes sont
 
 ### Les routes
 
-| Adresse                  | View                | Accès                      | Chargement   |
-| ------------------------ | ------------------- | -------------------------- | ------------ |
-| `/`                      | -                   | redirige vers `/campagnes` | -            |
-| `/connexion`             | `LoginView`         | public                     | immédiat     |
-| `/inscription`           | `RegisterView`      | public                     | immédiat     |
-| `/campagnes`             | `CampaignListView`  | connecté                   | immédiat     |
-| `/campagnes/:campaignId` | `GameMasterView`    | connecté                   | à la demande |
-| `/rejoindre`             | `JoinCampaignView`  | connecté                   | immédiat     |
-| `/vue-joueurs`           | `PlayerDisplayView` | public (jeton d'affichage) | à la demande |
-| toute autre adresse      | `NotFoundView`      | public                     | immédiat     |
+| Adresse                              | View                | Accès                      | Chargement   |
+| ------------------------------------ | ------------------- | -------------------------- | ------------ |
+| `/`                                  | -                   | redirige vers `/campagnes` | -            |
+| `/connexion`                         | `LoginView`         | public                     | immédiat     |
+| `/inscription`                       | `RegisterView`      | public                     | immédiat     |
+| `/campagnes`                         | `CampaignListView`  | connecté                   | immédiat     |
+| `/campagnes/:campaignId`             | `GameMasterView`    | connecté                   | à la demande |
+| `/campagnes/nouvelle`                | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/partie`      | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/preparation` | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/quitter`     | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/transferer`  | à écrire            | connecté                   | -            |
+| `/personnages/:characterId`          | à écrire            | connecté                   | -            |
+| `/rejoindre`                         | `JoinCampaignView`  | connecté                   | immédiat     |
+| `/vue-joueurs`                       | `PlayerDisplayView` | public (jeton d'affichage) | à la demande |
+| toute autre adresse                  | `NotFoundView`      | public                     | immédiat     |
+
+Les adresses **« à écrire »** mènent à des écrans **pas encore écrits**, déjà liés depuis la liste des campagnes pour ne pas les oublier : création (« Créer une campagne », panneau « Passer MJ »), préparation de la campagne par le MJ (« Préparer » : cartes, rencontres, notes, PNJ, lieux, quêtes et documents), partie en cours (« Rejoindre la partie »), confirmation pour quitter (« Quitter la campagne… »), choix du nouveau MJ (« Transférer le rôle de MJ… ») et fiche du personnage (« Ouvrir ma fiche »). Elles sont construites par `viewModels/campaignPaths.ts`, et nulle part ailleurs. « Ouvrir la vue MJ » mène à `/campagnes/:campaignId`, comme le titre de la carte. Tant que leur route n'existe pas, elles affichent la page introuvable, sauf `/campagnes/nouvelle`, prise par `/campagnes/:campaignId`, qui affiche la vue MJ. Chaque route s'ajoutera à côté de `:campaignId` : React Router classe les segments fixes avant les paramètres, `campagnes/nouvelle` passera donc devant sans autre changement.
 
 ### Les mises en page
 
 ```
-RouteTitleLayout         route racine sans path : titre, focus, région de statut
-├── AppLayout            lien d'évitement, en-tête, navigation, main
-│   └── toutes les routes sauf /vue-joueurs
-└── PlayerDisplayLayout  un main seul : pas de navigation sur l'écran partagé
+RouteTitleLayout             route racine sans path : titre, focus, région de statut
+├── ThemePreferenceLayout    route sans path : le seul état de palette, partagé
+│   ├── AuthLayout           route sans path : panneau de marque, main, bascule de palette en pied de page
+│   │   └── /connexion, /inscription
+│   └── AppLayout            lien d'évitement, barre (marque, navigation, bascule de palette), main
+│       └── les autres routes, sauf /vue-joueurs
+└── PlayerDisplayLayout      un main seul : pas de navigation sur l'écran partagé
     └── /vue-joueurs
 ```
 
-- **`AppLayout`** affiche, dans cet ordre, le lien d'évitement « Aller au contenu » (WCAG 2.4.1), l'en-tête, la navigation (`aria-label="Navigation principale"`, avec des `NavLink` qui posent `aria-current="page"`) et le `main`. Le lien d'évitement déplace le focus sur le `main` sans modifier le fragment de l'adresse, qui porte le code d'invitation de `/rejoindre`.
+- **`AuthLayout`** sert aux écrans d'accès, avant la connexion : un panneau de marque (logo, nom, accroche), le `main` et un pied de page (`<footer>`) avec la bascule de palette, en bas à droite. Elle n'a **pas de navigation**, puisque ses liens mènent à des écrans protégés. C'est une route **sans `path`** : elle choisit seulement la mise en page, et ses enfants gardent leur adresse (`/connexion`, pas `/auth/connexion`).
+- **`ThemePreferenceLayout`** porte le seul état de palette et pose `data-theme` sur `<html>` ; l'`AuthLayout` et l'`AppLayout` le lisent avec `useThemePalette()`. Comme elle reste affichée de la connexion à l'application, un choix fait sur l'une reste appliqué sur l'autre (voir [theme.md](theme.md#le-choix-de-lutilisateur)).
+
+- **`AppLayout`** affiche, dans cet ordre, le lien d'évitement « Aller au contenu » (WCAG 2.4.1), la barre de l'application et le `main`. La barre (`<header>`, styles dans `AppLayout.module.css`) contient, de gauche à droite, la marque (`LanternLogo` et le nom, lien vers `/campagnes`), la navigation (`aria-label="Navigation principale"`, avec des `NavLink` qui posent `aria-current="page"`) et les actions (la bascule de palette). L'ordre de tabulation suit cet ordre visuel. Sur un petit écran, la navigation passe sous la marque. Le lien d'évitement déplace le focus sur le `main` sans modifier le fragment de l'adresse, qui porte le code d'invitation de `/rejoindre`.
 - **`PlayerDisplayLayout`** ne garde que le `main` : la vue joueurs est affichée sur l'écran partagé, sans lien vers les écrans du MJ. Il impose la palette « table de jeu » et le texte agrandi, sur `<html>` (voir [theme.md](theme.md#la-vue-joueurs)).
 - Chaque page n'a donc qu'**un seul** `main`, fourni par sa mise en page. Une View ne crée jamais de `main`.
 
@@ -138,7 +172,7 @@ Une région `role="status"` **toujours présente**, dans le `main` de chaque mis
 
 Le code d'invitation et le jeton d'affichage sont passés dans le **fragment** (`#…`), jamais dans un paramètre `?…=` : le navigateur n'envoie jamais le fragment au serveur, qui ne peut donc pas l'écrire dans ses journaux.
 
-- **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`.
+- **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`. Le formulaire « Rejoindre une campagne » de la liste (`useInvitationCodeForm`) ne rejoint rien lui-même : il ouvre cette adresse avec le code saisi, ou avec celui d'un lien d'invitation collé tel quel.
 - **`/vue-joueurs#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. Sans jeton, la page explique d'ouvrir la vue depuis l'écran du MJ.
 
 ### Le chargement à la demande
@@ -154,14 +188,39 @@ Les `loader` et `action` de React Router ne sont **pas** utilisés : les donnée
 1. **Le type** : il existe déjà dans `schema.d.ts` s'il est dans le contrat. Sinon, on modifie d'abord le contrat (ADR 0008).
 2. **Le Model** : ajouter la méthode à l'interface du repository (par exemple `CampaignRepository`), puis à ses deux implémentations, `mock` et `http`. Une méthode n'est ajoutée que lorsqu'un écran en a besoin.
 3. **Le ViewModel** : un hook dans `viewModels/`, qui utilise `useRepositories()` et TanStack Query, et expose un **état d'écran** et des **commandes**, jamais l'objet brut de TanStack Query. S'il a besoin de l'adresse, c'est lui qui utilise `react-router`, pas la View.
-4. **La View** : un composant dans `views/`, qui n'utilise que son ViewModel, sans `main`, avec un seul `h1` en `tabIndex={-1}`. Ses boutons, champs et pions sont ceux de `components/` ([composants.md](composants.md)), jamais des éléments écrits à la main.
+4. **La View** : un composant dans `views/`, qui n'utilise que son ViewModel, sans `main`, avec un seul `h1` en `tabIndex={-1}`. Ses boutons, champs et pions sont ceux de `components/` ([composants.md](composants.md)), jamais des éléments écrits à la main. Ses styles vont dans un fichier `NomDeLaView.module.css` à côté d'elle (voir [Les styles d'un écran](#les-styles-dun-écran)).
 5. **La route** : dans `app/routes.tsx`, sous la bonne mise en page, avec son titre dans `handle`, derrière `RequireAuthentication` si elle demande d'être connecté, et en `lazy` si l'écran est lourd.
 6. **Les tests**, une couche à la fois : le ViewModel avec un faux repository injecté par `RepositoriesProvider`, la View avec un ViewModel simulé (`vi.mock`), la route dans `routes.test.tsx` (titre, `h1`, accès).
+
+## Les styles d'un écran
+
+Les styles **partagés** sont dans `theme/` : variables de la charte, styles globaux et composants (`.button`, `.field`, `.token`). Les styles **propres à un écran ou à une mise en page** sont dans un **CSS Module**, à côté de son fichier :
+
+```
+views/LoginView.tsx          views/LoginView.module.css
+app/layout/AuthLayout.tsx    app/layout/AuthLayout.module.css
+```
+
+```tsx
+import styles from './LoginView.module.css';
+<form className={styles.form}>
+```
+
+- **Pourquoi un CSS Module** : Vite rend chaque nom de classe unique au fichier (`.form` devient `_form_x7f2a`). Deux écrans peuvent avoir une classe `.form` sans se gêner, et supprimer un écran supprime ses styles. Rien à installer ni à configurer : Vite le fait pour tout fichier en `.module.css`, et les tests reçoivent des noms de classes stables.
+- **Les noms de classes sont en camelCase** (`.brandLogo`), pour s'écrire `styles.brandLogo` en TypeScript.
+- **Uniquement les variables de la charte** : couleurs, tailles de texte, espacements (`var(--space-4)`), rayons. `themeTokens.test.ts` refuse une couleur écrite en dur dans **n'importe quel** fichier CSS de `src/`, sauf `tokens.css` où les couleurs sont définies.
+- **Petit écran d'abord** : les styles de base visent 320 px de large (WCAG 1.4.10, sans défilement horizontal), et une requête `@media (min-width: 64rem)` ajoute la mise en page large. Une largeur en `rem` suit aussi le zoom : à 200 %, un écran de 1 440 px n'a plus que 720 px de large et affiche la version étroite.
+- **Comparer à la maquette** : la maquette Figma de la connexion fait 1 440 × 900 px. On vérifie l'écran à cette taille, puis à 320 px, à 200 % de zoom et dans la palette « table de jeu ».
+- **`Button` et `TextField`** acceptent une prop `className`, ajoutée à leurs propres classes : l'écran règle leur place (marge, largeur), jamais leur apparence, qui reste celle de la charte.
 
 ## Erreurs
 
 - Un repository lève une `ApiError`, qui porte le `Problem` de l'API (RFC 9457).
 - Le ViewModel la traduit en un **message pour l'interface**, en français. Le `detail` d'un `Problem` est un texte technique, en anglais : il n'est jamais affiché (ADR 0008).
+- **Une mutation** (TanStack Query, `useMutation`) sert aux actions qui changent des données, comme la connexion : `useLogin` l'utilise, expose `isSubmitting` (son `isPending`) et invalide la session (`currentUserQueryKey`) après une connexion réussie. Une mutation n'est jamais réessayée d'elle-même.
+- **La connexion** traduit les erreurs ainsi : 400 → un message sous chaque champ ; 401 → un seul message, « Adresse e-mail ou mot de passe incorrect. », qui ne dit pas lequel est faux (le contrat interdit de révéler si l'adresse existe) ; 429 → « Trop de tentatives, réessayez plus tard. » ; autre cas → « Connexion impossible pour le moment. Réessayez. ».
+- **Le focus après un envoi en erreur** (WCAG 3.3.1) : le ViewModel décide **où** il va, la View le **déplace**, puisque c'est elle qui tient les éléments. `useLogin` expose `focusRequest` : `{ target: 'email' | 'password' | 'form' }`, le premier champ en erreur, sinon le message du formulaire (`role="alert"`, `tabIndex={-1}`). C'est un nouvel objet à chaque échec et le même objet entre deux échecs : l'effet de la View (`[focusRequest]` en dépendance) ne reprend donc jamais le focus pendant que l'utilisateur tape. Les prochains formulaires suivent le même modèle.
+- **Les fonctions communes aux formulaires** sont dans `viewModels/formErrors.ts`, pour ne pas les recopier d'un écran à l'autre. Chaque ViewModel donne la liste de ses champs, dans l'ordre de l'écran (`const LOGIN_FIELDS = ['email', 'password'] as const`), et ses propres messages (`{ fallback, byStatus: { 401: … } }`) : `fieldErrorsFrom` lit les erreurs de champ d'un 400 ou d'un 409, `formErrorFrom` choisit le message du formulaire (rien si les erreurs sont sous les champs, puis le message de l'écran, puis celui du 429, puis le message par défaut), `useFocusRequest` donne la demande de focus. `viewModels/returnTo.ts` (`getSafeReturnTo`) n'accepte qu'une adresse de l'application comme page où revenir : un lien piégé ne peut pas rediriger vers un autre site (redirection ouverte, OWASP).
 - Une erreur de champ (`FieldError`) est traduite par `describeFieldError`, à partir de son code et de ses paramètres, puis passée au champ par sa prop `error` (voir [composants.md](composants.md#les-messages-derreur)).
 - TanStack Query réessaie deux fois une erreur réseau ou serveur, mais jamais une erreur 4xx, qui ne se réglerait pas en réessayant (`src/app/queryClient.ts`).
 
