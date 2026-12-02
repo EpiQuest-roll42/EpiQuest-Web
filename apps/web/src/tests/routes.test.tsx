@@ -6,6 +6,7 @@ import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockAuthRepository, MOCK_LOGIN } from '../models/repositories/mockAuthRepository';
+import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createSignedOutMockUserState } from '../models/repositories/mockUserState';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
@@ -41,6 +42,7 @@ function createRepositories(
   return {
     auth,
     campaigns: createMockCampaignRepository(),
+    displaySessions: createMockDisplaySessionRepository(),
     session,
   };
 }

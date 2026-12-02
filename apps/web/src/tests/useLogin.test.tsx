@@ -7,6 +7,7 @@ import { RepositoriesProvider } from '../app/RepositoriesProvider';
 import type { CurrentUser, LoginInput, Problem } from '../models/api/schema';
 import { ApiError } from '../models/repositories/ApiError';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
+import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
 import type { AuthRepository } from '../models/repositories/AuthRepository';
 import type { Repositories } from '../models/repositories/Repositories';
 import {
@@ -57,7 +58,11 @@ function renderLogin(
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-  const repositories = { campaigns: createMockCampaignRepository(), ...createAccount(login) };
+  const repositories = {
+    campaigns: createMockCampaignRepository(),
+    displaySessions: createMockDisplaySessionRepository(),
+    ...createAccount(login),
+  };
   const visited: string[] = [];
 
   function LocationProbe() {

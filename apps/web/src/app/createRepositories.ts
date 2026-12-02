@@ -2,6 +2,7 @@ import type { Repositories } from '../models/repositories/Repositories';
 import { createApiClient } from '../models/repositories/apiClient';
 import { createHttpAuthRepository } from '../models/repositories/httpAuthRepository';
 import { createHttpCampaignRepository } from '../models/repositories/httpCampaignRepository';
+import { createHttpDisplaySessionRepository } from '../models/repositories/httpDisplaySessionRepository';
 import { createHttpSessionRepository } from '../models/repositories/httpSessionRepository';
 
 const DEVELOPMENT_API_BASE_URL = 'http://localhost:3000/api/v1';
@@ -19,11 +20,13 @@ async function createMockRepositories(): Promise<Repositories> {
   const [
     { createMockAuthRepository, MOCK_LOGIN_DELAY_MS },
     { createMockCampaignRepository },
+    { createMockDisplaySessionRepository },
     { createMockSessionRepository },
     { createMockUserState, createSignedOutMockUserState },
   ] = await Promise.all([
     import('../models/repositories/mockAuthRepository'),
     import('../models/repositories/mockCampaignRepository'),
+    import('../models/repositories/mockDisplaySessionRepository'),
     import('../models/repositories/mockSessionRepository'),
     import('../models/repositories/mockUserState'),
   ]);
@@ -32,6 +35,7 @@ async function createMockRepositories(): Promise<Repositories> {
   return {
     auth: createMockAuthRepository(userState, { loginDelayMs: MOCK_LOGIN_DELAY_MS }),
     campaigns: createMockCampaignRepository(),
+    displaySessions: createMockDisplaySessionRepository(),
     session: createMockSessionRepository(undefined, userState),
   };
 }
@@ -62,6 +66,7 @@ export async function createRepositories(): Promise<Repositories> {
   return {
     auth: createHttpAuthRepository(client),
     campaigns: createHttpCampaignRepository(client),
+    displaySessions: createHttpDisplaySessionRepository(client),
     session: createHttpSessionRepository(client),
   };
 }
