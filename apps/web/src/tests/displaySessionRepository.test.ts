@@ -11,11 +11,12 @@ describe('display session repositories', () => {
   it('creates a display session with the mock repository', async () => {
     const repository = createMockDisplaySessionRepository();
 
-    await expect(repository.create('00000000-0000-4000-8000-000000000011')).resolves.toMatchObject({
+    const session = await repository.create('00000000-0000-4000-8000-000000000011');
+    expect(session).toMatchObject({
       id: expect.any(String),
       token: expect.any(String),
-      expiresAt: expect.any(String),
     });
+    expect(Date.parse(session.expiresAt)).toBeGreaterThan(Date.now());
   });
 
   it('creates a display session for a campaign through the API', async () => {
