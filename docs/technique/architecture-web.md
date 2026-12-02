@@ -68,12 +68,12 @@ L'implémentation des repositories est choisie **à un seul endroit**, `src/app/
 
 - En production, une variable absente, ou `mock`, **empêche l'application de démarrer**, avec un message clair : un site en ligne ne doit jamais afficher de données inventées. Une valeur inconnue de `VITE_MOCK_SESSION` empêche aussi le démarrage.
 - Les données simulées sont chargées par un `import()` dynamique : elles **ne figurent pas** dans le build de production.
-- Les repositories `http` partagent **un seul client** (`models/repositories/apiClient.ts`), qui envoie le cookie de session (`credentials: 'include'`, ADR 0008). La future vue joueurs, elle, utilisera `credentials: 'omit'` et son jeton d'affichage (contrat, `displayAuth`).
+- Les repositories `http` partagent **un seul client** (`models/repositories/apiClient.ts`), qui envoie le cookie de session (`credentials: 'include'`, ADR 0008). Le repository de scène joueurs envoie son jeton dans `X-Display-Token` avec `credentials: 'omit'` (contrat, `displayAuth`).
 - Vite charge le `.env` de la racine du dépôt (`envDir: '../..'` dans `apps/web/vite.config.ts`), cohérent avec l'emplacement indiqué par `.env.example`.
 
-Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockSessionRepository()`, `createMockSrdRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. Seuls Campaign et Session sont enregistrés dans `createRepositories` : les mocks Auth, User, Character, Dice, Map et SRD restent des factories indépendantes pour le moment.
+Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockPlayerSceneRepository()`, `createMockSessionRepository()`, `createMockSrdRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. Campaign, DisplaySession, PlayerScene et Session sont enregistrés dans `createRepositories` ; les mocks Auth, User, Character, Dice, Map et SRD restent des factories indépendantes pour le moment.
 
-Les mocks incluent un scénario de démonstration fictif défini dans `src/models/repositories/mockDemoData.ts` : l’utilisateur connecté est GM de « La Mine perdue » et joueur dans « Les Brumes du Nord », où son personnage Mira référence les entrées SRD synthétiques. Cette dernière campagne contient aussi une carte « Le vieux phare » avec Mira et une créature, ainsi que des jets de dés prédéfinis. Les données restent en mémoire et chaque repository conserve son propre état.
+Les mocks incluent un scénario de démonstration fictif défini dans `src/models/repositories/mockDemoData.ts` : l’utilisateur connecté est GM de « La Mine perdue » et joueur dans « Les Brumes du Nord », où son personnage Mira référence les entrées SRD synthétiques. Cette dernière campagne contient aussi une carte « Le vieux phare » avec Mira et une créature, ainsi que des jets de dés prédéfinis. La scène joueurs simulée fournit un ordre d'initiative sans scores. Les données restent en mémoire et chaque repository conserve son propre état.
 
 ## Routing
 
@@ -81,16 +81,17 @@ Le routing utilise React Router 8 en mode « data » (ADR 0011). Les routes sont
 
 ### Les routes
 
-| Adresse                  | View                | Accès                      | Chargement   |
-| ------------------------ | ------------------- | -------------------------- | ------------ |
-| `/`                      | -                   | redirige vers `/campagnes` | -            |
-| `/connexion`             | `LoginView`         | public                     | immédiat     |
-| `/inscription`           | `RegisterView`      | public                     | immédiat     |
-| `/campagnes`             | `CampaignListView`  | connecté                   | immédiat     |
-| `/campagnes/:campaignId` | `GameMasterView`    | connecté                   | à la demande |
-| `/rejoindre`             | `JoinCampaignView`  | connecté                   | immédiat     |
-| `/vue-joueurs`           | `PlayerDisplayView` | public (jeton d'affichage) | à la demande |
-| toute autre adresse      | `NotFoundView`      | public                     | immédiat     |
+| Adresse                    | View                | Accès                       | Chargement   |
+| -------------------------- | ------------------- | --------------------------- | ------------ |
+| `/`                        | -                   | redirige vers `/campagnes`  | -            |
+| `/connexion`               | `LoginView`         | public                      | immédiat     |
+| `/inscription`             | `RegisterView`      | public                      | immédiat     |
+| `/campagnes`               | `CampaignListView`  | connecté                    | immédiat     |
+| `/campagnes/:campaignId`   | `GameMasterView`    | connecté                    | à la demande |
+| `/rejoindre`               | `JoinCampaignView`  | connecté                    | immédiat     |
+| `/vue-joueurs`             | `PlayerDisplayView` | public (aide sans campagne) | à la demande |
+| `/vue-joueurs/:campaignId` | `PlayerDisplayView` | public (jeton d'affichage)  | à la demande |
+| toute autre adresse        | `NotFoundView`      | public                      | immédiat     |
 
 ### Les mises en page
 
@@ -99,7 +100,7 @@ RouteTitleLayout         route racine sans path : titre, focus, région de statu
 ├── AppLayout            lien d'évitement, en-tête, navigation, main
 │   └── toutes les routes sauf /vue-joueurs
 └── PlayerDisplayLayout  un main seul : pas de navigation sur l'écran partagé
-    └── /vue-joueurs
+    └── /vue-joueurs/:campaignId (et index sans campagne)
 ```
 
 - **`AppLayout`** affiche, dans cet ordre, le lien d'évitement « Aller au contenu » (WCAG 2.4.1), l'en-tête, la navigation (`aria-label="Navigation principale"`, avec des `NavLink` qui posent `aria-current="page"`) et le `main`. Le lien d'évitement déplace le focus sur le `main` sans modifier le fragment de l'adresse, qui porte le code d'invitation de `/rejoindre`.
@@ -139,7 +140,7 @@ Une région `role="status"` **toujours présente**, dans le `main` de chaque mis
 Le code d'invitation et le jeton d'affichage sont passés dans le **fragment** (`#…`), jamais dans un paramètre `?…=` : le navigateur n'envoie jamais le fragment au serveur, qui ne peut donc pas l'écrire dans ses journaux.
 
 - **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`.
-- **`/vue-joueurs#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. Sans jeton, la page explique d'ouvrir la vue depuis l'écran du MJ.
+- **`/vue-joueurs/:campaignId#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. `PlayerSceneRepository` charge ensuite la scène joueurs avec ce jeton, sans cookie du MJ. Sans jeton ou identifiant de campagne, la page explique d'ouvrir la vue depuis l'écran du MJ.
 
 ### Le chargement à la demande
 

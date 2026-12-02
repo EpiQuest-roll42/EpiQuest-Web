@@ -17,9 +17,11 @@ export function renderRoute(
   {
     session,
     displaySessions,
+    playerScenes,
   }: {
     session?: Repositories['session'];
     displaySessions?: Repositories['displaySessions'];
+    playerScenes?: Repositories['playerScenes'];
   } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -27,7 +29,7 @@ export function renderRoute(
   const repositories: Repositories = {
     campaigns: createMockCampaignRepository(),
     displaySessions: displaySessions ?? createMockDisplaySessionRepository(),
-    playerScenes: createMockPlayerSceneRepository(),
+    playerScenes: playerScenes ?? createMockPlayerSceneRepository(),
     session: session ?? createMockSessionRepository(),
   };
   const view = render(

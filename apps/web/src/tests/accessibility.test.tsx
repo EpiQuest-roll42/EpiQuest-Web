@@ -11,6 +11,7 @@ const ROUTES = [
   { path: '/campagnes/0b6f1c2e-2f7d-4c55-9a0e-6f1d2c3b4a5e', heading: 'Campagne' },
   { path: '/rejoindre#7KQ2M-9XMAT', heading: 'Rejoindre une campagne' },
   { path: '/vue-joueurs', heading: 'Vue joueurs' },
+  { path: '/vue-joueurs/00000000-0000-4000-8000-000000000011', heading: 'Vue joueurs' },
   { path: '/adresse-inconnue', heading: 'Page introuvable' },
 ] as const;
 
