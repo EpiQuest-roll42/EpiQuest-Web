@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
+import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 import type { ThemePreference } from '../models/preferences/themePreferenceStorage';
@@ -35,6 +36,7 @@ afterEach(() => {
 function createRepositories(session = createMockSessionRepository()): Repositories {
   return {
     campaigns: createMockCampaignRepository(),
+    displaySessions: createMockDisplaySessionRepository(),
     session,
   };
 }

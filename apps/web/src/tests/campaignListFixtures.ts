@@ -1,4 +1,6 @@
 import type { CampaignRepository } from '../models/repositories/CampaignRepository';
+import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { CampaignSummary, CampaignSummaryPage } from '../models/api/schema';
 import type { Repositories } from '../models/repositories/Repositories';
 
@@ -30,10 +32,7 @@ export function createRepositoriesWithList(list: CampaignRepository['list']): Re
         throw new Error('create is not used by the campaign-list ViewModel.');
       },
     },
-    session: {
-      async getCurrentUser() {
-        return null;
-      },
-    },
+    displaySessions: createMockDisplaySessionRepository(),
+    session: createMockSessionRepository(null),
   };
 }

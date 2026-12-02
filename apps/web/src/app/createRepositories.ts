@@ -1,6 +1,7 @@
 import type { Repositories } from '../models/repositories/Repositories';
 import { createApiClient } from '../models/repositories/apiClient';
 import { createHttpCampaignRepository } from '../models/repositories/httpCampaignRepository';
+import { createHttpDisplaySessionRepository } from '../models/repositories/httpDisplaySessionRepository';
 import { createHttpSessionRepository } from '../models/repositories/httpSessionRepository';
 
 const DEVELOPMENT_API_BASE_URL = 'http://localhost:3000/api/v1';
@@ -15,12 +16,18 @@ async function createMockRepositories(): Promise<Repositories> {
     throw new Error('VITE_MOCK_SESSION doit valoir "authenticated" ou "anonymous".');
   }
 
-  const [{ createMockCampaignRepository }, { createMockSessionRepository }] = await Promise.all([
+  const [
+    { createMockCampaignRepository },
+    { createMockDisplaySessionRepository },
+    { createMockSessionRepository },
+  ] = await Promise.all([
     import('../models/repositories/mockCampaignRepository'),
+    import('../models/repositories/mockDisplaySessionRepository'),
     import('../models/repositories/mockSessionRepository'),
   ]);
   return {
     campaigns: createMockCampaignRepository(),
+    displaySessions: createMockDisplaySessionRepository(),
     session: createMockSessionRepository(mockSessionMode === 'anonymous' ? null : undefined),
   };
 }
@@ -50,6 +57,7 @@ export async function createRepositories(): Promise<Repositories> {
   const client = createApiClient(baseUrl || DEVELOPMENT_API_BASE_URL);
   return {
     campaigns: createHttpCampaignRepository(client),
+    displaySessions: createHttpDisplaySessionRepository(client),
     session: createHttpSessionRepository(client),
   };
 }
