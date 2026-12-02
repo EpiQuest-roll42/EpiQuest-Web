@@ -2,6 +2,7 @@ import { Button } from '../components/Button';
 import { Token, type TokenProps } from '../components/Token';
 import { tokenAccessibleName } from '../components/tokenLabels';
 import { usePlayerDisplay } from '../viewModels/usePlayerDisplay';
+import { usePlayerRolls } from '../viewModels/usePlayerRolls';
 import {
   usePlayerScene,
   type PlayerMapCell,
@@ -12,6 +13,12 @@ import {
 export function PlayerDisplayView() {
   const { hasToken, displayToken } = usePlayerDisplay();
   const { scene, hasCampaignId, isLoading, error, retry } = usePlayerScene(displayToken);
+  const {
+    rolls,
+    isLoading: rollsLoading,
+    error: rollsError,
+    retry: retryRolls,
+  } = usePlayerRolls(displayToken);
 
   return (
     <>
@@ -54,6 +61,35 @@ export function PlayerDisplayView() {
             )}
           </section>
           {scene.map === null ? <p>Aucune carte active.</p> : <PlayerMap map={scene.map} />}
+          <section aria-labelledby="player-rolls-heading" className="player-rolls">
+            <h2 id="player-rolls-heading">Derniers jets publics</h2>
+            {rollsLoading ? (
+              <p role="status">Chargement des jets publics…</p>
+            ) : rollsError !== null ? (
+              <section role="alert">
+                <p>{rollsError}</p>
+                <Button variant="secondary" onClick={() => void retryRolls()}>
+                  Réessayer les jets
+                </Button>
+              </section>
+            ) : rolls === null || rolls.length === 0 ? (
+              <p>Aucun jet public récent.</p>
+            ) : (
+              <ol aria-labelledby="player-rolls-heading" className="player-rolls__list">
+                {rolls.map((roll, index) => (
+                  <li className="player-rolls__item" key={roll.id ?? `${roll.createdAt}-${index}`}>
+                    <p>
+                      {roll.characterName === null ? '' : `${roll.characterName} · `}
+                      {roll.rollerName} : <code>{roll.expression}</code> = {roll.total}
+                    </p>
+                    <time className="player-rolls__timestamp" dateTime={roll.createdAt}>
+                      {formatRollDate(roll.createdAt)}
+                    </time>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
         </>
       ) : null}
     </>
@@ -212,4 +248,11 @@ function formatMapCoordinate(col: number, row: number): string {
     column = Math.floor((column - 1) / 26);
   }
   return `${label}${row + 1}`;
+}
+
+function formatRollDate(createdAt: string): string {
+  return new Intl.DateTimeFormat('fr-FR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(new Date(createdAt));
 }

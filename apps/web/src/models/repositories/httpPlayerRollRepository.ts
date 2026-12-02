@@ -1,9 +1,7 @@
 import type { Problem, RollResultPage } from '../api/schema';
 import { ApiError } from './ApiError';
 import type { ApiClient } from './apiClient';
-import type { PlayerRollRepository } from './PlayerRollRepository';
-
-const PLAYER_ROLL_LIMIT = 5;
+import { PLAYER_DISPLAY_ROLL_LIMIT, type PlayerRollRepository } from './PlayerRollRepository';
 
 export function createHttpPlayerRollRepository(client: ApiClient): PlayerRollRepository {
   function unwrap(result: {
@@ -28,7 +26,7 @@ export function createHttpPlayerRollRepository(client: ApiClient): PlayerRollRep
       const result = await client.GET('/campaigns/{campaignId}/rolls', {
         params: {
           path: { campaignId },
-          query: { limit: PLAYER_ROLL_LIMIT },
+          query: { limit: PLAYER_DISPLAY_ROLL_LIMIT },
         },
         headers: { 'X-Display-Token': displayToken },
         credentials: 'omit',

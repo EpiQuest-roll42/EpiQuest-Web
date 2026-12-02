@@ -282,3 +282,31 @@ button.token {
 .player-map__door--open {
   stroke-dasharray: 0.08 0.16;
 }
+
+.player-rolls {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.player-rolls__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.player-rolls__item {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-small);
+  background: var(--bg-surface);
+}
+
+.player-rolls__item p {
+  margin: 0;
+}
+
+.player-rolls__timestamp {
+  color: var(--text-secondary);
+  font-size: var(--font-size-small);
+}

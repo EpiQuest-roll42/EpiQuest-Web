@@ -20,11 +20,13 @@ export function renderRoute(
     session,
     auth,
     displaySessions,
+    playerRolls,
     playerScenes,
   }: {
     session?: Repositories['session'];
     auth?: Repositories['auth'];
     displaySessions?: Repositories['displaySessions'];
+    playerRolls?: Repositories['playerRolls'];
     playerScenes?: Repositories['playerScenes'];
   } = {},
 ) {
@@ -34,7 +36,7 @@ export function renderRoute(
     auth: auth ?? createMockAuthRepository(),
     campaigns: createMockCampaignRepository(),
     displaySessions: displaySessions ?? createMockDisplaySessionRepository(),
-    playerRolls: createMockPlayerRollRepository(),
+    playerRolls: playerRolls ?? createMockPlayerRollRepository(),
     playerScenes: playerScenes ?? createMockPlayerSceneRepository(),
     session: session ?? createMockSessionRepository(),
   };

@@ -1,5 +1,5 @@
 import type { RollResult } from '../api/schema';
-import type { PlayerRollRepository } from './PlayerRollRepository';
+import { PLAYER_DISPLAY_ROLL_LIMIT, type PlayerRollRepository } from './PlayerRollRepository';
 import { createMockRollResult } from './mockDice';
 import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from './mockDemoData';
 
@@ -62,7 +62,7 @@ export function createMockPlayerRollRepository(): PlayerRollRepository {
       return structuredClone(
         DEMO_PUBLIC_ROLLS.filter(
           (roll) => roll.campaignId === campaignId && roll.visibility === 'public',
-        ).slice(0, 5),
+        ).slice(0, PLAYER_DISPLAY_ROLL_LIMIT),
       );
     },
   };
