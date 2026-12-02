@@ -254,7 +254,7 @@ Pour voir la redirection vers `/connexion`, mettre `VITE_MOCK_SESSION=anonymous`
 - **Focus en attente** : si l'utilisateur déplace lui-même le focus pendant que la page se charge, il le perd à l'apparition du `h1`. C'est invisible avec les données simulées, mais à corriger avant la P2, où le réseau allonge l'attente : annuler l'attente au premier déplacement du focus par l'utilisateur.
 - **axe dans les tests** tourne dans jsdom, qui ne calcule aucun rendu : le **contraste n'y est pas vérifié**. Il l'est à partir des variables de la charte, et à la main dans un navigateur ([protocole](../accessibilite/README.md#2-vérifications-manuelles)).
 - **`campaignId`** n'est pas encore lu par `GameMasterView`. Dès qu'il le sera, son ViewModel devra vérifier que c'est un UUID, et afficher la page introuvable sinon (ADR 0011).
-- **Vue joueurs** : le jeton est capturé, mais pas encore envoyé. Il le sera par un repository dédié, avec `credentials: 'omit'` et le schéma d'authentification du contrat (`displayAuth`).
+- **Vue joueurs en direct** : la vue statique charge la scène et les cinq derniers jets publics avec le jeton d'affichage, sans cookie du MJ. Les mises à jour en temps réel restent à réaliser avec la gateway WebSocket (P2-09 et P2-17).
 - **Connexion et inscription** : les écrans n'ont encore que leur titre. La connexion devra invalider la requête de session (`currentUserQueryKey`) pour débloquer les routes protégées.
 
 ## Références

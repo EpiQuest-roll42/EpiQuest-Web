@@ -9,6 +9,7 @@ import {
   type PlayerMapTokenViewState,
   type PlayerMapViewState,
 } from '../viewModels/usePlayerScene';
+import styles from './PlayerDisplayView.module.css';
 
 export function PlayerDisplayView() {
   const { hasToken, displayToken } = usePlayerDisplay();
@@ -61,7 +62,7 @@ export function PlayerDisplayView() {
             )}
           </section>
           {scene.map === null ? <p>Aucune carte active.</p> : <PlayerMap map={scene.map} />}
-          <section aria-labelledby="player-rolls-heading" className="player-rolls">
+          <section aria-labelledby="player-rolls-heading" className={styles.playerRolls}>
             <h2 id="player-rolls-heading">Derniers jets publics</h2>
             {rollsLoading ? (
               <p role="status">Chargement des jets publics…</p>
@@ -75,14 +76,14 @@ export function PlayerDisplayView() {
             ) : rolls === null || rolls.length === 0 ? (
               <p>Aucun jet public récent.</p>
             ) : (
-              <ol aria-labelledby="player-rolls-heading" className="player-rolls__list">
+              <ol aria-labelledby="player-rolls-heading" className={styles.rollList}>
                 {rolls.map((roll, index) => (
-                  <li className="player-rolls__item" key={roll.id ?? `${roll.createdAt}-${index}`}>
+                  <li className={styles.rollItem} key={roll.id ?? `${roll.createdAt}-${index}`}>
                     <p>
                       {roll.characterName === null ? '' : `${roll.characterName} · `}
                       {roll.rollerName} : <code>{roll.expression}</code> = {roll.total}
                     </p>
-                    <time className="player-rolls__timestamp" dateTime={roll.createdAt}>
+                    <time className={styles.rollTimestamp} dateTime={roll.createdAt}>
                       {formatRollDate(roll.createdAt)}
                     </time>
                   </li>
