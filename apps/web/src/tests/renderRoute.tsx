@@ -11,12 +11,21 @@ import { createMockSessionRepository } from '../models/repositories/mockSessionR
 import type { Repositories } from '../models/repositories/Repositories';
 import { createMemoryStorage } from './storageFixtures';
 
-export function renderRoute(path: string, { session }: { session?: Repositories['session'] } = {}) {
+export function renderRoute(
+  path: string,
+  {
+    session,
+    displaySessions,
+  }: {
+    session?: Repositories['session'];
+    displaySessions?: Repositories['displaySessions'];
+  } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const repositories: Repositories = {
     campaigns: createMockCampaignRepository(),
-    displaySessions: createMockDisplaySessionRepository(),
+    displaySessions: displaySessions ?? createMockDisplaySessionRepository(),
     session: session ?? createMockSessionRepository(),
   };
   const view = render(
