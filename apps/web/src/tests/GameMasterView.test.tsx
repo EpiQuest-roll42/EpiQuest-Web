@@ -52,7 +52,7 @@ describe('GameMasterView', () => {
     });
     await waitFor(() =>
       expect(popup.location.replace).toHaveBeenCalledWith(
-        `${window.location.origin}/vue-joueurs#display-token`,
+        `${window.location.origin}/vue-joueurs/${campaignId}#display-token`,
       ),
     );
     expect(popup.close).not.toHaveBeenCalled();

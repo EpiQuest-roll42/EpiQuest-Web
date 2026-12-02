@@ -2,6 +2,7 @@ import type { Repositories } from '../models/repositories/Repositories';
 import { createApiClient } from '../models/repositories/apiClient';
 import { createHttpCampaignRepository } from '../models/repositories/httpCampaignRepository';
 import { createHttpDisplaySessionRepository } from '../models/repositories/httpDisplaySessionRepository';
+import { createHttpPlayerSceneRepository } from '../models/repositories/httpPlayerSceneRepository';
 import { createHttpSessionRepository } from '../models/repositories/httpSessionRepository';
 
 const DEVELOPMENT_API_BASE_URL = 'http://localhost:3000/api/v1';
@@ -19,15 +20,18 @@ async function createMockRepositories(): Promise<Repositories> {
   const [
     { createMockCampaignRepository },
     { createMockDisplaySessionRepository },
+    { createMockPlayerSceneRepository },
     { createMockSessionRepository },
   ] = await Promise.all([
     import('../models/repositories/mockCampaignRepository'),
     import('../models/repositories/mockDisplaySessionRepository'),
+    import('../models/repositories/mockPlayerSceneRepository'),
     import('../models/repositories/mockSessionRepository'),
   ]);
   return {
     campaigns: createMockCampaignRepository(),
     displaySessions: createMockDisplaySessionRepository(),
+    playerScenes: createMockPlayerSceneRepository(),
     session: createMockSessionRepository(mockSessionMode === 'anonymous' ? null : undefined),
   };
 }
@@ -58,6 +62,7 @@ export async function createRepositories(): Promise<Repositories> {
   return {
     campaigns: createHttpCampaignRepository(client),
     displaySessions: createHttpDisplaySessionRepository(client),
+    playerScenes: createHttpPlayerSceneRepository(client),
     session: createHttpSessionRepository(client),
   };
 }

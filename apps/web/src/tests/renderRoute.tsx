@@ -7,6 +7,7 @@ import { appRoutes } from '../app/routes';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { Repositories } from '../models/repositories/Repositories';
 import { createMemoryStorage } from './storageFixtures';
@@ -26,6 +27,7 @@ export function renderRoute(
   const repositories: Repositories = {
     campaigns: createMockCampaignRepository(),
     displaySessions: displaySessions ?? createMockDisplaySessionRepository(),
+    playerScenes: createMockPlayerSceneRepository(),
     session: session ?? createMockSessionRepository(),
   };
   const view = render(
