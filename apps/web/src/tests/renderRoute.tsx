@@ -14,14 +14,22 @@ import { createMemoryStorage } from './storageFixtures';
 
 export function renderRoute(
   path: string,
-  { session, auth }: { session?: Repositories['session']; auth?: Repositories['auth'] } = {},
+  {
+    session,
+    auth,
+    displaySessions,
+  }: {
+    session?: Repositories['session'];
+    auth?: Repositories['auth'];
+    displaySessions?: Repositories['displaySessions'];
+  } = {},
 ) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   const repositories: Repositories = {
     auth: auth ?? createMockAuthRepository(),
     campaigns: createMockCampaignRepository(),
-    displaySessions: createMockDisplaySessionRepository(),
+    displaySessions: displaySessions ?? createMockDisplaySessionRepository(),
     session: session ?? createMockSessionRepository(),
   };
   const view = render(
