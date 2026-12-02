@@ -499,6 +499,14 @@ describe('charter components', () => {
   });
 });
 
+describe('lantern logo', () => {
+  it('colors the flame with brand/flame, the decorative color of the charter', () => {
+    expect(readCssDeclarations(componentsCss, '.lantern-logo__flame')).toMatchObject({
+      fill: 'var(--brand-flame)',
+    });
+  });
+});
+
 describe('focus', () => {
   const styleSources = { 'base.css': baseCss, 'components.css': componentsCss };
 
@@ -562,6 +570,10 @@ describe('global styles', () => {
       }
       expect(source, path).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
     }
+  });
+
+  it('lets the page narrow with the window, so a scrollbar never adds a horizontal scroll (WCAG 1.4.10)', () => {
+    expect(readCssDeclarations(stripComments(baseCss), 'body')).not.toHaveProperty('min-width');
   });
 
   it('loads fonts from the application, never from a third party', () => {

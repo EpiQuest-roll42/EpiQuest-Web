@@ -1,0 +1,89 @@
+.header {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-5);
+  min-height: 4rem;
+  padding: var(--space-2) var(--space-5);
+  border-bottom: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target-min-size);
+  border-radius: var(--radius-small);
+  color: var(--accent-default);
+  text-decoration: none;
+}
+
+.brandLogo {
+  width: 2rem;
+  height: 2rem;
+}
+
+.brandName {
+  display: inline-block;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.brandName::first-letter {
+  font-size: 1.13em;
+}
+
+.nav {
+  order: 3;
+  flex-basis: 100%;
+}
+
+.navList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min-size);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.navLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.navLink[aria-current='page'] {
+  color: var(--accent-default);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-left: auto;
+}
+
+@media (min-width: 48rem) {
+  .nav {
+    order: 0;
+    flex-basis: auto;
+  }
+}

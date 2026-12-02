@@ -450,14 +450,16 @@ describe('appRoutes', () => {
     const campaignsHeading = await screen.findByRole('heading', { name: 'Mes campagnes' });
 
     expect(document.activeElement).not.toBe(campaignsHeading);
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    await user.tab();
-    expect(document.activeElement).toBe(
+    const expectedOrder = [
+      screen.getByRole('link', { name: 'Aller au contenu' }),
+      screen.getByRole('link', { name: 'Lanterne' }),
+      screen.getByRole('link', { name: 'Mes campagnes' }),
       screen.getByRole('link', { name: 'Rejoindre une campagne' }),
-    );
+    ];
+    for (const element of expectedOrder) {
+      await user.tab();
+      expect(document.activeElement).toBe(element);
+    }
     await user.keyboard('{Enter}');
 
     const joinHeading = await screen.findByRole('heading', { name: 'Rejoindre une campagne' });

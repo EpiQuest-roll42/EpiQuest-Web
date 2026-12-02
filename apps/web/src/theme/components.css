@@ -164,3 +164,12 @@ button.token {
   border-radius: inherit;
   pointer-events: none;
 }
+
+.lantern-logo {
+  display: block;
+  flex-shrink: 0;
+}
+
+.lantern-logo__flame {
+  fill: var(--brand-flame);
+}

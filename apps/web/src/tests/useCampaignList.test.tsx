@@ -3,9 +3,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { RepositoriesProvider } from '../app/RepositoriesProvider';
-import { useCampaignList } from '../viewModels/useCampaignList';
+import { LOAD_MORE_ERROR_MESSAGE, useCampaignList } from '../viewModels/useCampaignList';
 import type { CampaignSummaryPage } from '../models/api/schema';
-import { campaignPage, createRepositoriesWithList } from './campaignListFixtures';
+import { campaignPage, campaignSummary, createRepositoriesWithList } from './campaignListFixtures';
 import type { Repositories } from '../models/repositories/Repositories';
 
 function createWrapper(repositories: Repositories) {
@@ -111,6 +111,91 @@ describe('useCampaignList', () => {
     });
     await waitFor(() => expect(result.current.campaigns).toEqual(campaignPage.items));
     expect(result.current.isRefreshing).toBe(false);
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks the repository for one role when a filter is chosen, and for every role again', async () => {
+    const list = vi.fn<Repositories['campaigns']['list']>().mockResolvedValue(campaignPage);
+    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
+    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.roleFilter).toBe('all');
+    expect(list).toHaveBeenLastCalledWith({});
+
+    act(() => result.current.setRoleFilter('player'));
+    expect(result.current.roleFilter).toBe('player');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ role: 'player' }));
+
+    act(() => result.current.setRoleFilter('gm'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ role: 'gm' }));
+  });
+
+  it('loads the next page with its cursor and adds it after the first one', async () => {
+    const secondCampaign = { ...campaignSummary, id: '00000000-0000-4000-8000-000000000012' };
+    const list = vi
+      .fn<Repositories['campaigns']['list']>()
+      .mockResolvedValueOnce({ items: [campaignSummary], nextCursor: '1' })
+      .mockResolvedValueOnce({ items: [secondCampaign], nextCursor: null });
+    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
+    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+
+    act(() => result.current.loadMore());
+    await waitFor(() =>
+      expect(result.current.campaigns).toEqual([campaignSummary, secondCampaign]),
+    );
+
+    expect(list).toHaveBeenLastCalledWith({ cursor: '1' });
+    expect(result.current.isLoadingMore).toBe(false);
+    expect(result.current.hasMore).toBe(false);
+  });
+
+  it('keeps the role filter when it loads the next page', async () => {
+    const list = vi
+      .fn<Repositories['campaigns']['list']>()
+      .mockResolvedValue({ items: [campaignSummary], nextCursor: '1' });
+    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
+    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+
+    act(() => result.current.setRoleFilter('gm'));
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ role: 'gm', cursor: '1' }));
+  });
+
+  it('keeps the first page and reports a separate error when the next page fails', async () => {
+    const list = vi
+      .fn<Repositories['campaigns']['list']>()
+      .mockResolvedValueOnce({ items: [campaignSummary], nextCursor: '1' })
+      .mockRejectedValueOnce(new Error('Internal detail'));
+    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
+    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+
+    await waitFor(() => expect(result.current.loadMoreError).toBe(LOAD_MORE_ERROR_MESSAGE));
+    expect(result.current.error).toBeNull();
+    expect(result.current.campaigns).toEqual([campaignSummary]);
+    expect(result.current.hasMore).toBe(true);
+  });
+
+  it('ignores a second "load more" while the next page is loading', async () => {
+    const list = vi
+      .fn<Repositories['campaigns']['list']>()
+      .mockResolvedValueOnce({ items: [campaignSummary], nextCursor: '1' })
+      .mockImplementationOnce(() => new Promise(() => {}));
+    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
+    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+
+    await waitFor(() => expect(result.current.hasMore).toBe(true));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.isLoadingMore).toBe(true));
+    act(() => result.current.loadMore());
+
     expect(list).toHaveBeenCalledTimes(2);
   });
 });
