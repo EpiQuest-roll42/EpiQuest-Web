@@ -30,6 +30,7 @@ describe('navigation ViewModels', () => {
     );
 
     expect(result.current.display.hasToken).toBe(true);
+    expect(result.current.display.displayToken).toBe('private-token');
     await waitFor(() => expect(result.current.location.hash).toBe(''));
     expect(result.current.display.hasToken).toBe(true);
   });

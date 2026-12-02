@@ -68,12 +68,12 @@ L'implémentation des repositories est choisie **à un seul endroit**, `src/app/
 
 - En production, une variable absente, ou `mock`, **empêche l'application de démarrer**, avec un message clair : un site en ligne ne doit jamais afficher de données inventées. Une valeur inconnue de `VITE_MOCK_SESSION` empêche aussi le démarrage.
 - Les données simulées sont chargées par un `import()` dynamique : elles **ne figurent pas** dans le build de production.
-- Les repositories `http` partagent **un seul client** (`models/repositories/apiClient.ts`), qui envoie le cookie de session (`credentials: 'include'`, ADR 0008). La future vue joueurs, elle, utilisera `credentials: 'omit'` et son jeton d'affichage (contrat, `displayAuth`).
+- Les repositories `http` partagent **un seul client** (`models/repositories/apiClient.ts`), qui envoie le cookie de session (`credentials: 'include'`, ADR 0008). Le repository de scène joueurs envoie son jeton dans `X-Display-Token` avec `credentials: 'omit'` (contrat, `displayAuth`).
 - Vite charge le `.env` de la racine du dépôt (`envDir: '../..'` dans `apps/web/vite.config.ts`), cohérent avec l'emplacement indiqué par `.env.example`.
 
-Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockSessionRepository()`, `createMockSrdRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. `createRepositories` enregistre Auth, Campaign et Session, et **crée un seul état pour Auth et Session** : se connecter par `auth.login` change l'utilisateur que renvoie `session.getCurrentUser`. Les mocks User, Character, Dice, Map et SRD restent des factories indépendantes pour le moment.
+Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockPlayerSceneRepository()`, `createMockSessionRepository()`, `createMockSrdRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. `createRepositories` enregistre Auth, Campaign, DisplaySession, PlayerScene et Session, et **crée un seul état pour Auth et Session** : se connecter par `auth.login` change l'utilisateur que renvoie `session.getCurrentUser`. Les mocks User, Character, Dice, Map et SRD restent des factories indépendantes pour le moment.
 
-Les mocks incluent un scénario de démonstration fictif défini dans `src/models/repositories/mockDemoData.ts` : l’utilisateur connecté est GM de « La Mine perdue » et joueur dans « Les Brumes du Nord », où son personnage Mira référence les entrées SRD synthétiques. Cette dernière campagne contient aussi une carte « Le vieux phare » avec Mira et une créature, ainsi que des jets de dés prédéfinis. Les données restent en mémoire et chaque repository conserve son propre état.
+Les mocks incluent un scénario de démonstration fictif défini dans `src/models/repositories/mockDemoData.ts` : l’utilisateur connecté est GM de « La Mine perdue » et joueur dans « Les Brumes du Nord », où son personnage Mira référence les entrées SRD synthétiques. Cette dernière campagne contient aussi une carte « Le vieux phare » avec Mira et une créature, ainsi que des jets de dés prédéfinis. La scène joueurs simulée fournit un ordre d'initiative sans scores. Les données restent en mémoire et chaque repository conserve son propre état.
 
 La liste des campagnes du compte de démo (`mockCampaignRepository`) contient 23 campagnes, pour couvrir les cas de l'écran « Mes campagnes » :
 
@@ -101,22 +101,23 @@ Le routing utilise React Router 8 en mode « data » (ADR 0011). Les routes sont
 
 ### Les routes
 
-| Adresse                              | View                | Accès                      | Chargement   |
-| ------------------------------------ | ------------------- | -------------------------- | ------------ |
-| `/`                                  | -                   | redirige vers `/campagnes` | -            |
-| `/connexion`                         | `LoginView`         | public                     | immédiat     |
-| `/inscription`                       | `RegisterView`      | public                     | immédiat     |
-| `/campagnes`                         | `CampaignListView`  | connecté                   | immédiat     |
-| `/campagnes/:campaignId`             | `GameMasterView`    | connecté                   | à la demande |
-| `/campagnes/nouvelle`                | à écrire            | connecté                   | -            |
-| `/campagnes/:campaignId/partie`      | à écrire            | connecté                   | -            |
-| `/campagnes/:campaignId/preparation` | à écrire            | connecté                   | -            |
-| `/campagnes/:campaignId/quitter`     | à écrire            | connecté                   | -            |
-| `/campagnes/:campaignId/transferer`  | à écrire            | connecté                   | -            |
-| `/personnages/:characterId`          | à écrire            | connecté                   | -            |
-| `/rejoindre`                         | `JoinCampaignView`  | connecté                   | immédiat     |
-| `/vue-joueurs`                       | `PlayerDisplayView` | public (jeton d'affichage) | à la demande |
-| toute autre adresse                  | `NotFoundView`      | public                     | immédiat     |
+| Adresse                              | View                | Accès                       | Chargement   |
+| ------------------------------------ | ------------------- | --------------------------- | ------------ |
+| `/`                                  | -                   | redirige vers `/campagnes`  | -            |
+| `/connexion`                         | `LoginView`         | public                      | immédiat     |
+| `/inscription`                       | `RegisterView`      | public                      | immédiat     |
+| `/campagnes`                         | `CampaignListView`  | connecté                    | immédiat     |
+| `/campagnes/:campaignId`             | `GameMasterView`    | connecté                    | à la demande |
+| `/campagnes/nouvelle`                | à écrire            | connecté                    | -            |
+| `/campagnes/:campaignId/partie`      | à écrire            | connecté                    | -            |
+| `/campagnes/:campaignId/preparation` | à écrire            | connecté                    | -            |
+| `/campagnes/:campaignId/quitter`     | à écrire            | connecté                    | -            |
+| `/campagnes/:campaignId/transferer`  | à écrire            | connecté                    | -            |
+| `/personnages/:characterId`          | à écrire            | connecté                    | -            |
+| `/rejoindre`                         | `JoinCampaignView`  | connecté                    | immédiat     |
+| `/vue-joueurs`                       | `PlayerDisplayView` | public (aide sans campagne) | à la demande |
+| `/vue-joueurs/:campaignId`           | `PlayerDisplayView` | public (jeton d'affichage)  | à la demande |
+| toute autre adresse                  | `NotFoundView`      | public                      | immédiat     |
 
 Les adresses **« à écrire »** mènent à des écrans **pas encore écrits**, déjà liés depuis la liste des campagnes pour ne pas les oublier : création (« Créer une campagne », panneau « Passer MJ »), préparation de la campagne par le MJ (« Préparer » : cartes, rencontres, notes, PNJ, lieux, quêtes et documents), partie en cours (« Rejoindre la partie »), confirmation pour quitter (« Quitter la campagne… »), choix du nouveau MJ (« Transférer le rôle de MJ… ») et fiche du personnage (« Ouvrir ma fiche »). Elles sont construites par `viewModels/campaignPaths.ts`, et nulle part ailleurs. « Ouvrir la vue MJ » mène à `/campagnes/:campaignId`, comme le titre de la carte. Tant que leur route n'existe pas, elles affichent la page introuvable, sauf `/campagnes/nouvelle`, prise par `/campagnes/:campaignId`, qui affiche la vue MJ. Chaque route s'ajoutera à côté de `:campaignId` : React Router classe les segments fixes avant les paramètres, `campagnes/nouvelle` passera donc devant sans autre changement.
 
@@ -130,7 +131,7 @@ RouteTitleLayout             route racine sans path : titre, focus, région de s
 │   └── AppLayout            lien d'évitement, barre (marque, navigation, bascule de palette), main
 │       └── les autres routes, sauf /vue-joueurs
 └── PlayerDisplayLayout      un main seul : pas de navigation sur l'écran partagé
-    └── /vue-joueurs
+    └── /vue-joueurs (et /vue-joueurs/:campaignId)
 ```
 
 - **`AuthLayout`** sert aux écrans d'accès, avant la connexion : un panneau de marque (logo, nom, accroche), le `main` et un pied de page (`<footer>`) avec la bascule de palette, en bas à droite. Elle n'a **pas de navigation**, puisque ses liens mènent à des écrans protégés. C'est une route **sans `path`** : elle choisit seulement la mise en page, et ses enfants gardent leur adresse (`/connexion`, pas `/auth/connexion`).
@@ -173,7 +174,7 @@ Une région `role="status"` **toujours présente**, dans le `main` de chaque mis
 Le code d'invitation et le jeton d'affichage sont passés dans le **fragment** (`#…`), jamais dans un paramètre `?…=` : le navigateur n'envoie jamais le fragment au serveur, qui ne peut donc pas l'écrire dans ses journaux.
 
 - **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`. Le formulaire « Rejoindre une campagne » de la liste (`useInvitationCodeForm`) ne rejoint rien lui-même : il ouvre cette adresse avec le code saisi, ou avec celui d'un lien d'invitation collé tel quel.
-- **`/vue-joueurs#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. Sans jeton, la page explique d'ouvrir la vue depuis l'écran du MJ.
+- **`/vue-joueurs/:campaignId#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. `PlayerSceneRepository` charge ensuite la scène joueurs avec ce jeton, sans cookie du MJ. Sans jeton ou identifiant de campagne, la page explique d'ouvrir la vue depuis l'écran du MJ.
 
 ### Le chargement à la demande
 
