@@ -175,6 +175,7 @@ Le code d'invitation et le jeton d'affichage sont passés dans le **fragment** (
 
 - **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`. Le formulaire « Rejoindre une campagne » de la liste (`useInvitationCodeForm`) ne rejoint rien lui-même : il ouvre cette adresse avec le code saisi, ou avec celui d'un lien d'invitation collé tel quel.
 - **`/vue-joueurs/:campaignId#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. `PlayerSceneRepository` charge ensuite la scène joueurs avec ce jeton, sans cookie du MJ. Sans jeton ou identifiant de campagne, la page explique d'ouvrir la vue depuis l'écran du MJ.
+- `usePlayerScene` transforme le brouillard binaire de la carte party en cases visibles, explorées ou masquées, puis ne présente que les pions autorisés sur ces cases. `PlayerDisplayView` affiche la carte en lecture seule et fournit aussi une liste accessible des pions et de leurs coordonnées.
 
 ### Le chargement à la demande
 

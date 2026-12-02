@@ -12,7 +12,7 @@ Elles sont lancées par `pnpm test`, donc à chaque pull request par la CI : une
 
 | Vérification                                                                                                                                                                    | Où                                                            | Résultat |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------- |
-| axe sans erreur sur **chaque route** (connexion, inscription, campagnes, vue MJ, rejoindre, vue joueurs, page introuvable), repères compris, dans les deux palettes             | `apps/web/src/tests/accessibility.test.tsx`                   | ✅       |
+| axe sans erreur sur **chaque route**, dont la vue joueurs avec sa carte chargée, repères compris, dans les deux palettes                                                        | `apps/web/src/tests/accessibility.test.tsx`                   | ✅       |
 | axe sans erreur sur **chaque composant** (bouton, champ, pion), dans chaque variante et chaque état, dans les deux palettes                                                     | `Button.test.tsx`, `TextField.test.tsx`, `Token.test.tsx`     | ✅       |
 | Ordre de tabulation égal à l'ordre de la page, dans les deux sens, sans piège au clavier (WCAG 2.4.3 et 2.1.2)                                                                  | `accessibility.test.tsx`                                      | ✅       |
 | Aucun `tabindex` positif, qui imposerait un ordre différent de celui de la page                                                                                                 | `accessibility.test.tsx`                                      | ✅       |
@@ -47,6 +47,7 @@ Elles sont lancées par `pnpm test`, donc à chaque pull request par la CI : une
    `document.documentElement.scrollWidth <= document.documentElement.clientWidth` (doit afficher `true`). `clientWidth` ne compte pas la barre de défilement, contrairement à `window.innerWidth`, qui afficherait `true` même avec un défilement horizontal de la largeur de la barre.
 3. Fenêtre de **1 280 px** zoomée à **400 %** (la page fait alors 320 px), avec la barre de défilement classique d'un ordinateur : aucun défilement horizontal, avec la même commande. Le mode responsive ne suffit pas, car sa barre de défilement est superposée au contenu, comme sur un téléphone : il ne montre pas une page qui ne tient qu'en 320 px pleins.
 4. Firefox, zoom du texte seul (Affichage > Zoom > Zoom texte seulement), à 200 % : le texte grandit, rien ne se chevauche.
+5. Sur la vue joueurs avec une carte, vérifier que la grille reste dans la largeur disponible et que le brouillard reste distinguable par ses motifs, même sans couleur.
 
 ### 2.3 Lecteur d'écran (NVDA ou Orca)
 
@@ -57,6 +58,7 @@ Parcours court : **connexion, puis liste des campagnes**. NVDA avec Firefox sous
 3. Activer le bouton de palette : son nouvel état est annoncé.
 4. Aller sur « Mes campagnes » par la navigation : le nouveau titre est annoncé, puis le statut « N campagnes chargées ».
 5. Parcourir la liste avec les touches de navigation du lecteur (titres, listes) : chaque campagne est lue avec son nom, son rôle et son nombre de joueurs.
+6. Ouvrir la vue joueurs depuis le MJ : la carte annonce sa taille et son brouillard, puis la liste donne les noms et coordonnées des pions.
 
 > L'écran de connexion n'a pas encore de formulaire (#16) : le parcours sera à refaire avec les champs, l'envoi et les erreurs.
 
@@ -70,35 +72,35 @@ Parcours court : **connexion, puis liste des campagnes**. NVDA avec Firefox sous
 
 ## 3. Critères WCAG 2.2 AA déjà couverts
 
-| Critère | Intitulé                          | Comment                                                                                                                              |
-| ------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 1.3.1   | Information et relations          | HTML sémantique, un seul `main` et un seul `h1` par page, libellés reliés aux champs.                                                |
-| 1.3.5   | Identifier la finalité des champs | `autoComplete` transmis par le champ, à poser sur chaque donnée personnelle.                                                         |
-| 1.4.1   | Utilisation de la couleur         | Pion : forme selon le camp. Champ : icône et texte d'erreur. Bouton pressé : coche. Navigation : page en cours soulignée et en gras. |
-| 1.4.3   | Contraste (minimum)               | Couples de la charte, recalculés par le test.                                                                                        |
-| 1.4.4   | Redimensionnement du texte        | Tailles en `rem` ; à confirmer à la main (2.2).                                                                                      |
-| 1.4.10  | Redistribution                    | Largeur minimale de 320 px ; à confirmer à la main (2.2).                                                                            |
-| 1.4.11  | Contraste du contenu non textuel  | Bordures, anneau de focus et formes des pions à au moins 3:1.                                                                        |
-| 2.1.1   | Clavier                           | Tout se fait au clavier : boutons, pions sélectionnables, navigation.                                                                |
-| 2.1.2   | Pas de piège au clavier           | Vérifié page par page.                                                                                                               |
-| 2.4.1   | Contourner des blocs              | Lien « Aller au contenu ».                                                                                                           |
-| 2.4.2   | Titre de page                     | Un titre d'onglet par page.                                                                                                          |
-| 2.4.3   | Parcours du focus                 | Ordre de la page, focus sur le titre après une navigation.                                                                           |
-| 2.4.7   | Visibilité du focus               | Anneau de la charte partout.                                                                                                         |
-| 2.4.11  | Focus non masqué                  | Aucun élément collant ni fixe.                                                                                                       |
-| 2.5.8   | Taille de la cible                | 44 px au moins.                                                                                                                      |
-| 3.3.1   | Identification des erreurs        | Erreur reliée au champ, `aria-invalid`.                                                                                              |
-| 3.3.2   | Étiquettes ou instructions        | Libellé toujours visible, jamais de placeholder.                                                                                     |
-| 4.1.2   | Nom, rôle et valeur               | Noms accessibles des boutons et des pions, `aria-pressed`, `aria-busy`.                                                              |
+| Critère | Intitulé                          | Comment                                                                                                             |
+| ------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1.3.1   | Information et relations          | HTML sémantique, un seul `main` et un seul `h1` par page, libellés reliés aux champs, légende et liste de la carte. |
+| 1.3.5   | Identifier la finalité des champs | `autoComplete` transmis par le champ, à poser sur chaque donnée personnelle.                                        |
+| 1.4.1   | Utilisation de la couleur         | Pion : forme selon le camp. Brouillard : motifs distincts. Champ : icône et texte d'erreur. Bouton pressé : coche.  |
+| 1.4.3   | Contraste (minimum)               | Couples de la charte, recalculés par le test.                                                                       |
+| 1.4.4   | Redimensionnement du texte        | Tailles en `rem` ; à confirmer à la main (2.2).                                                                     |
+| 1.4.10  | Redistribution                    | Largeur minimale de 320 px ; à confirmer à la main (2.2).                                                           |
+| 1.4.11  | Contraste du contenu non textuel  | Bordures, anneau de focus et formes des pions à au moins 3:1.                                                       |
+| 2.1.1   | Clavier                           | Tout se fait au clavier : boutons, pions sélectionnables, navigation.                                               |
+| 2.1.2   | Pas de piège au clavier           | Vérifié page par page.                                                                                              |
+| 2.4.1   | Contourner des blocs              | Lien « Aller au contenu ».                                                                                          |
+| 2.4.2   | Titre de page                     | Un titre d'onglet par page.                                                                                         |
+| 2.4.3   | Parcours du focus                 | Ordre de la page, focus sur le titre après une navigation.                                                          |
+| 2.4.7   | Visibilité du focus               | Anneau de la charte partout.                                                                                        |
+| 2.4.11  | Focus non masqué                  | Aucun élément collant ni fixe.                                                                                      |
+| 2.5.8   | Taille de la cible                | 44 px au moins.                                                                                                     |
+| 3.3.1   | Identification des erreurs        | Erreur reliée au champ, `aria-invalid`.                                                                             |
+| 3.3.2   | Étiquettes ou instructions        | Libellé toujours visible, jamais de placeholder.                                                                    |
+| 4.1.2   | Nom, rôle et valeur               | Noms accessibles des boutons et des pions, `aria-pressed`, `aria-busy`.                                             |
 
 Les animations de dés désactivables, exigées par le sujet, reposent sur `prefers-reduced-motion` (durée d'animation nulle).
 
 ## 4. Limites connues
 
 - **Les vérifications manuelles** (section 2) ne sont pas encore faites.
-- **Les écrans n'ont presque pas de contenu** : connexion, inscription et vue MJ n'affichent que leur titre. L'audit couvre donc surtout la structure, la navigation et les composants ; il sera à refaire écran par écran (#16, #17, #18).
+- **Les écrans n'ont presque pas de contenu** : connexion, inscription et vue MJ n'affichent que leur titre. La vue joueurs comporte l'ordre des tours et une carte en lecture seule ; les tests manuels restent à faire.
 - **Le focus après un envoi en erreur** n'est pas encore géré : c'est à chaque écran de formulaire de le placer sur le premier champ en erreur (#16).
-- **Les contrastes sur la carte** (texte sur image, pions sur le fond de carte) ne sont pas vérifiables à partir des variables : à contrôler quand la carte existera (#17).
+- **Le fond raster de la carte** n'est pas rendu dans cette vue ; si des images de fond sont ajoutées, vérifier manuellement le contraste des pions sur ces images.
 - **À l'ouverture de la vue joueurs** dans une nouvelle fenêtre, la palette du MJ peut s'afficher un instant avant la palette « table de jeu » (#18).
 - **L'état désactivé** des boutons n'est pas défini par la charte (opacité réduite, voir [composants.md](../technique/composants.md#limites-connues)).
 - **Le bouton « Réessayer »** de la liste des campagnes est le composant `Button` : pendant la nouvelle tentative, c'est lui qui annonce « Chargement en cours », et la région de statut de la page reste vide pour ne pas l'annoncer deux fois.

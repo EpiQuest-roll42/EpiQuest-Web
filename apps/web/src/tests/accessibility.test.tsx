@@ -21,6 +21,11 @@ const ROUTES = [
     heading: 'Vue joueurs',
     anonymous: false,
   },
+  {
+    path: '/vue-joueurs/00000000-0000-4000-8000-000000000011#mock-display-session-token',
+    heading: 'Vue joueurs',
+    anonymous: false,
+  },
   { path: '/adresse-inconnue', heading: 'Page introuvable', anonymous: false },
 ] as const;
 
