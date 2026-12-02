@@ -3,6 +3,7 @@ import { createApiClient } from '../models/repositories/apiClient';
 import { createHttpAuthRepository } from '../models/repositories/httpAuthRepository';
 import { createHttpCampaignRepository } from '../models/repositories/httpCampaignRepository';
 import { createHttpDisplaySessionRepository } from '../models/repositories/httpDisplaySessionRepository';
+import { createHttpPlayerRollRepository } from '../models/repositories/httpPlayerRollRepository';
 import { createHttpPlayerSceneRepository } from '../models/repositories/httpPlayerSceneRepository';
 import { createHttpSessionRepository } from '../models/repositories/httpSessionRepository';
 
@@ -22,6 +23,7 @@ async function createMockRepositories(): Promise<Repositories> {
     { createMockAuthRepository, MOCK_LOGIN_DELAY_MS },
     { createMockCampaignRepository },
     { createMockDisplaySessionRepository },
+    { createMockPlayerRollRepository },
     { createMockPlayerSceneRepository },
     { createMockSessionRepository },
     { createMockUserState, createSignedOutMockUserState },
@@ -29,6 +31,7 @@ async function createMockRepositories(): Promise<Repositories> {
     import('../models/repositories/mockAuthRepository'),
     import('../models/repositories/mockCampaignRepository'),
     import('../models/repositories/mockDisplaySessionRepository'),
+    import('../models/repositories/mockPlayerRollRepository'),
     import('../models/repositories/mockPlayerSceneRepository'),
     import('../models/repositories/mockSessionRepository'),
     import('../models/repositories/mockUserState'),
@@ -39,6 +42,7 @@ async function createMockRepositories(): Promise<Repositories> {
     auth: createMockAuthRepository(userState, { loginDelayMs: MOCK_LOGIN_DELAY_MS }),
     campaigns: createMockCampaignRepository(),
     displaySessions: createMockDisplaySessionRepository(),
+    playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
     session: createMockSessionRepository(undefined, userState),
   };
@@ -71,6 +75,7 @@ export async function createRepositories(): Promise<Repositories> {
     auth: createHttpAuthRepository(client),
     campaigns: createHttpCampaignRepository(client),
     displaySessions: createHttpDisplaySessionRepository(client),
+    playerRolls: createHttpPlayerRollRepository(client),
     playerScenes: createHttpPlayerSceneRepository(client),
     session: createHttpSessionRepository(client),
   };

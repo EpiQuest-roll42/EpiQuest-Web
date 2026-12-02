@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockAuthRepository, MOCK_LOGIN } from '../models/repositories/mockAuthRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createSignedOutMockUserState } from '../models/repositories/mockUserState';
@@ -44,6 +45,7 @@ function createRepositories(
     auth,
     campaigns: createMockCampaignRepository(),
     displaySessions: createMockDisplaySessionRepository(),
+    playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
     session,
   };

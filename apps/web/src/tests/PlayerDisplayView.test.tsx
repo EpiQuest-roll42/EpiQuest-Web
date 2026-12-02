@@ -2,7 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { MapPartyView, ScenePartyView } from '../models/api/schema';
+import type { PlayerRollRepository } from '../models/repositories/PlayerRollRepository';
 import type { PlayerSceneRepository } from '../models/repositories/PlayerSceneRepository';
+import { createMockRollResult } from '../models/repositories/mockDice';
 import { MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { renderRoute } from './renderRoute';
@@ -37,7 +39,76 @@ function sceneRepository(getScene: PlayerSceneRepository['getScene']) {
   return { getScene };
 }
 
+function rollRepository(
+  listLatestPublicRolls: PlayerRollRepository['listLatestPublicRolls'],
+): PlayerRollRepository {
+  return { listLatestPublicRolls };
+}
+
 describe('PlayerDisplayView', () => {
+  it('shows the five latest public rolls', async () => {
+    const { router } = renderRoute(`/vue-joueurs/${campaignId}#display-token`);
+
+    const rolls = await screen.findByRole('list', { name: 'Derniers jets publics' });
+    expect(rolls.querySelectorAll('li')).toHaveLength(5);
+    expect(rolls).toHaveTextContent('Mira · RolePlayMaster : 1d20+4');
+    expect(rolls).toHaveTextContent('RolePlayMaster : 1d20+1');
+    expect(screen.getByText('Derniers jets publics')).toBeInTheDocument();
+    router.dispose();
+  });
+
+  it('does not render a non-public roll returned by a repository', async () => {
+    const publicRoll = createMockRollResult('1d20', {
+      visibility: 'public',
+    });
+    const privateRoll = createMockRollResult('2d20', {
+      visibility: 'private',
+    });
+    const listLatestPublicRolls = vi
+      .fn<PlayerRollRepository['listLatestPublicRolls']>()
+      .mockResolvedValue([privateRoll, publicRoll]);
+    const { router } = renderRoute(`/vue-joueurs/${campaignId}#display-token`, {
+      playerRolls: rollRepository(listLatestPublicRolls),
+    });
+
+    expect(await screen.findByText(/1d20/)).toBeInTheDocument();
+    expect(screen.queryByText(/2d20/)).not.toBeInTheDocument();
+    router.dispose();
+  });
+
+  it('reports an empty public roll list', async () => {
+    const listLatestPublicRolls = vi
+      .fn<PlayerRollRepository['listLatestPublicRolls']>()
+      .mockResolvedValue([]);
+    const { router } = renderRoute(`/vue-joueurs/${campaignId}#display-token`, {
+      playerRolls: rollRepository(listLatestPublicRolls),
+    });
+
+    expect(await screen.findByText('Aucun jet public récent.')).toBeInTheDocument();
+    expect(listLatestPublicRolls).toHaveBeenCalledWith(campaignId, 'display-token');
+    router.dispose();
+  });
+
+  it('shows a safe roll loading error and lets the user retry', async () => {
+    const user = userEvent.setup();
+    const listLatestPublicRolls = vi
+      .fn<PlayerRollRepository['listLatestPublicRolls']>()
+      .mockRejectedValueOnce(new Error('private response detail'))
+      .mockResolvedValueOnce([]);
+    const { router } = renderRoute(`/vue-joueurs/${campaignId}#display-token`, {
+      playerRolls: rollRepository(listLatestPublicRolls),
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Impossible de charger les jets publics. Veuillez réessayer.');
+    expect(alert).not.toHaveTextContent('private response detail');
+
+    await user.click(screen.getByRole('button', { name: 'Réessayer les jets' }));
+    expect(await screen.findByText('Aucun jet public récent.')).toBeInTheDocument();
+    expect(listLatestPublicRolls).toHaveBeenCalledTimes(2);
+    router.dispose();
+  });
+
   it('shows the party initiative in order and marks the active turn', async () => {
     const getScene = vi.fn<PlayerSceneRepository['getScene']>().mockResolvedValue(demoScene);
     const { router } = renderRoute(`/vue-joueurs/${campaignId}#display-token`, {
@@ -189,7 +260,7 @@ describe('PlayerDisplayView', () => {
     });
 
     expect(await screen.findByText('Aucun combat en cours.')).toBeInTheDocument();
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Ordre des tours' })).not.toBeInTheDocument();
     router.dispose();
   });
 
@@ -215,14 +286,17 @@ describe('PlayerDisplayView', () => {
 
   it('does not request a scene when the display token is missing', async () => {
     const getScene = vi.fn<PlayerSceneRepository['getScene']>();
+    const listLatestPublicRolls = vi.fn<PlayerRollRepository['listLatestPublicRolls']>();
     const { router } = renderRoute(`/vue-joueurs/${campaignId}`, {
       playerScenes: sceneRepository(getScene),
+      playerRolls: rollRepository(listLatestPublicRolls),
     });
 
     expect(
       await screen.findByText(/Ouvrez la vue depuis l’écran du maître du jeu/),
     ).toBeInTheDocument();
     expect(getScene).not.toHaveBeenCalled();
+    expect(listLatestPublicRolls).not.toHaveBeenCalled();
     router.dispose();
   });
 });

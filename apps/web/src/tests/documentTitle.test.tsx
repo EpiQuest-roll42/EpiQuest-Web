@@ -14,6 +14,7 @@ import { appRoutes } from '../app/routes';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
@@ -29,6 +30,7 @@ function renderWithRepositories(ui: ReactNode) {
           auth: createMockAuthRepository(),
           campaigns: createMockCampaignRepository(),
           displaySessions: createMockDisplaySessionRepository(),
+          playerRolls: createMockPlayerRollRepository(),
           playerScenes: createMockPlayerSceneRepository(),
           session: createMockSessionRepository(),
         }}

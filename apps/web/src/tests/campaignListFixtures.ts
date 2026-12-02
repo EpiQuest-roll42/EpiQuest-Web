@@ -1,5 +1,6 @@
 import type { CampaignRepository } from '../models/repositories/CampaignRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { CampaignSummary, CampaignSummaryPage } from '../models/api/schema';
@@ -34,6 +35,7 @@ export function createRepositoriesWithList(list: CampaignRepository['list']): Re
       },
     },
     displaySessions: createMockDisplaySessionRepository(),
+    playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
     session: createMockSessionRepository(null),
     auth: {
