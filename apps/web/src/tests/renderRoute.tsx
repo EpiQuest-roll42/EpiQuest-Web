@@ -8,6 +8,7 @@ import { createThemePreferenceStorage } from '../models/preferences/themePrefere
 import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { Repositories } from '../models/repositories/Repositories';
@@ -33,6 +34,7 @@ export function renderRoute(
     auth: auth ?? createMockAuthRepository(),
     campaigns: createMockCampaignRepository(),
     displaySessions: displaySessions ?? createMockDisplaySessionRepository(),
+    playerRolls: createMockPlayerRollRepository(),
     playerScenes: playerScenes ?? createMockPlayerSceneRepository(),
     session: session ?? createMockSessionRepository(),
   };
