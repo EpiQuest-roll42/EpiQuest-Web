@@ -9,6 +9,7 @@ import { ApiError } from '../models/repositories/ApiError';
 import type { AuthRepository } from '../models/repositories/AuthRepository';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import type { Repositories } from '../models/repositories/Repositories';
 import {
   USERNAME_FORMAT_MESSAGE,
@@ -72,6 +73,7 @@ function renderRegister(
   const repositories = {
     campaigns: createMockCampaignRepository(),
     displaySessions: createMockDisplaySessionRepository(),
+    playerScenes: createMockPlayerSceneRepository(),
     ...createAccount(register),
   };
   const visited: string[] = [];

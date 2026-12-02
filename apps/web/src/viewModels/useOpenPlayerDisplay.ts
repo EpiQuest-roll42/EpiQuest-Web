@@ -42,7 +42,7 @@ export function useOpenPlayerDisplay(): OpenPlayerDisplayState {
     try {
       const session = await displaySessions.create(campaignId);
       if (!popup.closed) {
-        const displayUrl = new URL('/vue-joueurs', window.location.origin);
+        const displayUrl = new URL(`/vue-joueurs/${campaignId}`, window.location.origin);
         displayUrl.hash = session.token;
         popup.location.replace(displayUrl.href);
       }

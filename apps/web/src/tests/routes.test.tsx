@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockAuthRepository, MOCK_LOGIN } from '../models/repositories/mockAuthRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createSignedOutMockUserState } from '../models/repositories/mockUserState';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
@@ -43,6 +44,7 @@ function createRepositories(
     auth,
     campaigns: createMockCampaignRepository(),
     displaySessions: createMockDisplaySessionRepository(),
+    playerScenes: createMockPlayerSceneRepository(),
     session,
   };
 }
@@ -97,6 +99,7 @@ describe('appRoutes', () => {
     ['/campagnes/00000000-0000-4000-8000-000000000001', 'Campagne', 'authenticated'],
     ['/rejoindre', 'Rejoindre une campagne', 'authenticated'],
     ['/vue-joueurs', 'Vue joueurs', 'anonymous'],
+    ['/vue-joueurs/00000000-0000-4000-8000-000000000011', 'Vue joueurs', 'anonymous'],
     ['/adresse-inconnue', 'Page introuvable', 'authenticated'],
   ] as const)('renders the appropriate heading at %s', async (path, heading, session) => {
     const router = renderRoutes(path, {
