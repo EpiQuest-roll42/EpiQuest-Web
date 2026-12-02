@@ -146,3 +146,112 @@ button.token {
   border-radius: inherit;
   pointer-events: none;
 }
+
+.player-map {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.player-map figcaption {
+  font-weight: 600;
+}
+
+.player-map__board {
+  position: relative;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 2px solid var(--border-default);
+  background: var(--bg-app);
+}
+
+.player-map__cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+
+.player-map__cell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  border: 1px solid var(--border-default);
+}
+
+.player-map__cell--visible {
+  background: var(--bg-surface);
+}
+
+.player-map__cell--explored {
+  background-color: var(--bg-raised);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--text-primary) 10%, transparent) 0 1px,
+    transparent 1px 5px
+  );
+}
+
+.player-map__cell--hidden {
+  background-color: var(--bg-fog);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--border-default) 18%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+.player-map__cell--hex {
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+
+.player-map__area {
+  position: absolute;
+  inset: var(--space-1);
+  border: 2px dashed var(--accent-default);
+  background: color-mix(in srgb, var(--accent-default) 12%, transparent);
+  pointer-events: none;
+}
+
+.player-map__decor {
+  position: absolute;
+  z-index: 1;
+  width: var(--space-3);
+  height: var(--space-3);
+  border: 2px solid var(--text-on-accent);
+  border-radius: var(--radius-round);
+  background: var(--accent-default);
+}
+
+.player-map__token {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  transform: scale(0.72);
+}
+
+.player-map__geometry {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.player-map__wall {
+  stroke: var(--text-primary);
+  stroke-width: 0.1;
+  stroke-linecap: round;
+}
+
+.player-map__door {
+  stroke: var(--accent-default);
+  stroke-width: 0.16;
+  stroke-linecap: round;
+}
+
+.player-map__door--open {
+  stroke-dasharray: 0.08 0.16;
+}
