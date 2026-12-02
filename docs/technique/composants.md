@@ -10,6 +10,7 @@ Cette page décrit les composants de la charte graphique (`docs/charte-graphique
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `apps/web/src/components/Button.tsx`            | Le bouton.                                                                                        |
 | `apps/web/src/components/TextField.tsx`         | Le champ de texte.                                                                                |
+| `apps/web/src/components/LanternLogo.tsx`       | Le symbole de Lanterne, en SVG, qui prend la couleur du texte.                                    |
 | `apps/web/src/components/ThemeToggle.tsx`       | La bascule de palette (soleil ou lune), construite sur `Button`.                                  |
 | `apps/web/src/components/Token.tsx`             | Le pion.                                                                                          |
 | `apps/web/src/components/tokenLabels.ts`        | Les types du pion, ses initiales et son nom accessible, sans React.                               |
@@ -118,6 +119,21 @@ L'API ne renvoie jamais de phrase, seulement un code et ses paramètres (`FieldE
 - Un code inconnu donne un message générique, **jamais le code lui-même** ni un texte venu de l'API.
 - `required` sert aussi aux vérifications faites par le ViewModel avant l'envoi : le même code donne le même message, que l'erreur vienne de l'écran ou de l'API.
 - Le contrat ne fixe pas encore la liste complète des codes : quand une route en documente un nouveau, on l'ajoute ici, dans `fieldErrorMessages.ts` et dans son test.
+
+## Le logo
+
+```tsx
+<Link to="/campagnes" className={styles.brand}>
+  <LanternLogo className={styles.brandLogo} />
+  <span className={styles.brandName}>Lanterne</span>
+</Link>
+```
+
+- Le symbole de la charte, dessiné en SVG dans la page plutôt qu'en `<img>` : son corps prend **la couleur du texte** (`currentColor`). Il est accent sur la barre claire, clair sur un fond sombre, foncé sur le fond accent de la palette « table de jeu ». Un `<img>` garde ses couleurs écrites en dur, et le logo parchemin de `assets/Logo.svg` disparaît sur un fond clair.
+- La flamme garde `--brand-flame` (`.lantern-logo__flame`). La charte la veut décorative : le symbole reste lisible sans elle.
+- Il est **décoratif** (`aria-hidden`) : le nom « Lanterne » est toujours écrit à côté.
+- Sa taille vient de l'écran, par `className`.
+- `assets/Logo.svg` sert encore au panneau des écrans d'accès. Il pourra passer à `LanternLogo` pour s'adapter lui aussi à la palette « table de jeu ».
 
 ## Le pion
 

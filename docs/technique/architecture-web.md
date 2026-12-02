@@ -21,17 +21,17 @@ En P1, le Model renvoie des **données simulées**. En P2, on passe au client HT
 
 ## Les dossiers de `src/`
 
-| Dossier                | Rôle                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`                 | Le **câblage** : point d'entrée, choix de l'implémentation des repositories (`createRepositories`), contexte React, client TanStack Query, routes (`routes.tsx`), mises en page (`layout/`), garde de session, fourniture du stockage de la préférence de palette (`ThemePreferenceStorageProvider`), palette partagée (`ThemePreferenceLayout`, `useThemePalette`) et application de `data-theme` (`themePreferenceDom`). |
-| `models/api/`          | `schema.d.ts`, les types **générés** depuis le contrat d'API. Ce fichier n'est pas commité.                                                                                                                                                                                                                                                                                                                                |
-| `models/repositories/` | Interfaces par ressource, mocks User/Character/Dice/Map/SRD, `mock` et `http` pour Auth/Campaign/Session, `ApiError`, `apiClient` et `Repositories`.                                                                                                                                                                                                                                                                       |
-| `models/preferences/`  | Les préférences de l'utilisateur gardées dans le navigateur : choix de palette (`themePreferenceStorage`) et mode du système (`systemColorScheme`). Pas de version `mock` ni `http` : rien ne passe par l'API. Voir [theme.md](theme.md#le-choix-de-lutilisateur).                                                                                                                                                         |
-| `viewModels/`          | Un hook par écran (`useCampaignList`, `useLogin`, `useRegister`, `useJoinCampaign`, `usePlayerDisplay`), les hooks partagés `useSession` et `useThemePreference`, la traduction des codes d'erreur de champ (`fieldErrorMessages`), les erreurs et le focus des formulaires (`formErrors`), la jauge du mot de passe (`passwordStrength`) et la page où revenir après la connexion (`returnTo`).                           |
-| `views/`               | Les écrans, un par route (`CampaignListView`, `LoginView`…).                                                                                                                                                                                                                                                                                                                                                               |
-| `components/`          | Les composants de la charte : bouton (`Button`), champ (`TextField`), pion (`Token`), bascule de palette (`ThemeToggle`), décrits dans [composants.md](composants.md).                                                                                                                                                                                                                                                     |
-| `theme/`               | Les variables de la charte (palettes, typographie, échelles, focus, animations) et les styles globaux, décrits dans [theme.md](theme.md).                                                                                                                                                                                                                                                                                  |
-| `tests/`               | Les tests (Vitest, Testing Library et axe).                                                                                                                                                                                                                                                                                                                                                                                |
+| Dossier                | Rôle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `app/`                 | Le **câblage** : point d'entrée, choix de l'implémentation des repositories (`createRepositories`), contexte React, client TanStack Query, routes (`routes.tsx`), mises en page (`layout/`), garde de session, fourniture du stockage de la préférence de palette (`ThemePreferenceStorageProvider`), palette partagée (`ThemePreferenceLayout`, `useThemePalette`) et application de `data-theme` (`themePreferenceDom`).                                                                                                                         |
+| `models/api/`          | `schema.d.ts`, les types **générés** depuis le contrat d'API. Ce fichier n'est pas commité.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `models/repositories/` | Interfaces par ressource, mocks User/Character/Dice/Map/SRD, `mock` et `http` pour Auth/Campaign/Session, `ApiError`, `apiClient` et `Repositories`.                                                                                                                                                                                                                                                                                                                                                                                               |
+| `models/preferences/`  | Les préférences de l'utilisateur gardées dans le navigateur : choix de palette (`themePreferenceStorage`) et mode du système (`systemColorScheme`). Pas de version `mock` ni `http` : rien ne passe par l'API. Voir [theme.md](theme.md#le-choix-de-lutilisateur).                                                                                                                                                                                                                                                                                 |
+| `viewModels/`          | Un hook par écran (`useCampaignList`, `useLogin`, `useRegister`, `useJoinCampaign`, `usePlayerDisplay`), le formulaire de code d'invitation de la liste des campagnes (`useInvitationCodeForm`), les adresses des écrans d'une campagne (`campaignPaths`), les hooks partagés `useSession` et `useThemePreference`, la traduction des codes d'erreur de champ (`fieldErrorMessages`), les erreurs et le focus des formulaires (`formErrors`), la jauge du mot de passe (`passwordStrength`) et la page où revenir après la connexion (`returnTo`). |
+| `views/`               | Les écrans, un par route (`CampaignListView`, `LoginView`…).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `components/`          | Les composants de la charte : bouton (`Button`), champ (`TextField`), pion (`Token`), bascule de palette (`ThemeToggle`), décrits dans [composants.md](composants.md).                                                                                                                                                                                                                                                                                                                                                                             |
+| `theme/`               | Les variables de la charte (palettes, typographie, échelles, focus, animations) et les styles globaux, décrits dans [theme.md](theme.md).                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `tests/`               | Les tests (Vitest, Testing Library et axe).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ### Les règles d'import, vérifiées par le lint
 
@@ -75,6 +75,15 @@ Les implémentations `mock` sont créées par une fonction (`createMockCampaignR
 
 Les mocks incluent un scénario de démonstration fictif défini dans `src/models/repositories/mockDemoData.ts` : l’utilisateur connecté est GM de « La Mine perdue » et joueur dans « Les Brumes du Nord », où son personnage Mira référence les entrées SRD synthétiques. Cette dernière campagne contient aussi une carte « Le vieux phare » avec Mira et une créature, ainsi que des jets de dés prédéfinis. Les données restent en mémoire et chaque repository conserve son propre état.
 
+La liste des campagnes du compte de démo (`mockCampaignRepository`) contient 23 campagnes, pour couvrir les cas de l'écran « Mes campagnes » :
+
+- **Plus d'une page** avec la taille par défaut du contrat (`limit` à 20) : « Charger plus » apparaît sous « Toutes », et la deuxième page contient 3 campagnes. Les filtres « Je suis MJ » (19) et « Je joue » (4) tiennent sur une page.
+- **Les nombres de joueurs** : une campagne MJ sans joueur (« La Crypte du Veilleur ») et une campagne où le compte de démo est le seul joueur (« Les Sentiers de Givre »).
+- **Un joueur sans personnage** (« Le Phare des Noyés », `myCharacter: null`) : la carte n'affiche pas « Ouvrir ma fiche ».
+- **Les longueurs maximales du contrat** : un nom de campagne de 60 caractères, un pseudo de MJ de 20 caractères et un nom de personnage de 60 caractères (« Les Cendres d’Orvalle »).
+
+Chaque personnage affiché sur une carte (Mira, Tobin et Aldérick) a sa fiche dans `mockCharacterRepository`, dans la même campagne : la liste `MOCK_DEMO_CAMPAIGN_CHARACTERS` de `mockDemoData.ts` les relie, et un test le vérifie. Les identifiants ajoutés sont dans les groupes `8100` (campagnes), `8200` (personnages) et `8300` (autres MJ) : ceux que génèrent `create` et la création de personnage restent dans le groupe `8000` et ne peuvent pas les rejoindre.
+
 **Se connecter avec les données simulées** (`VITE_MOCK_SESSION=anonymous`) :
 
 | Adresse e-mail                | Mot de passe              |
@@ -92,16 +101,24 @@ Le routing utilise React Router 8 en mode « data » (ADR 0011). Les routes sont
 
 ### Les routes
 
-| Adresse                  | View                | Accès                      | Chargement   |
-| ------------------------ | ------------------- | -------------------------- | ------------ |
-| `/`                      | -                   | redirige vers `/campagnes` | -            |
-| `/connexion`             | `LoginView`         | public                     | immédiat     |
-| `/inscription`           | `RegisterView`      | public                     | immédiat     |
-| `/campagnes`             | `CampaignListView`  | connecté                   | immédiat     |
-| `/campagnes/:campaignId` | `GameMasterView`    | connecté                   | à la demande |
-| `/rejoindre`             | `JoinCampaignView`  | connecté                   | immédiat     |
-| `/vue-joueurs`           | `PlayerDisplayView` | public (jeton d'affichage) | à la demande |
-| toute autre adresse      | `NotFoundView`      | public                     | immédiat     |
+| Adresse                              | View                | Accès                      | Chargement   |
+| ------------------------------------ | ------------------- | -------------------------- | ------------ |
+| `/`                                  | -                   | redirige vers `/campagnes` | -            |
+| `/connexion`                         | `LoginView`         | public                     | immédiat     |
+| `/inscription`                       | `RegisterView`      | public                     | immédiat     |
+| `/campagnes`                         | `CampaignListView`  | connecté                   | immédiat     |
+| `/campagnes/:campaignId`             | `GameMasterView`    | connecté                   | à la demande |
+| `/campagnes/nouvelle`                | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/partie`      | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/preparation` | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/quitter`     | à écrire            | connecté                   | -            |
+| `/campagnes/:campaignId/transferer`  | à écrire            | connecté                   | -            |
+| `/personnages/:characterId`          | à écrire            | connecté                   | -            |
+| `/rejoindre`                         | `JoinCampaignView`  | connecté                   | immédiat     |
+| `/vue-joueurs`                       | `PlayerDisplayView` | public (jeton d'affichage) | à la demande |
+| toute autre adresse                  | `NotFoundView`      | public                     | immédiat     |
+
+Les adresses **« à écrire »** mènent à des écrans **pas encore écrits**, déjà liés depuis la liste des campagnes pour ne pas les oublier : création (« Créer une campagne », panneau « Passer MJ »), préparation de la campagne par le MJ (« Préparer » : cartes, rencontres, notes, PNJ, lieux, quêtes et documents), partie en cours (« Rejoindre la partie »), confirmation pour quitter (« Quitter la campagne… »), choix du nouveau MJ (« Transférer le rôle de MJ… ») et fiche du personnage (« Ouvrir ma fiche »). Elles sont construites par `viewModels/campaignPaths.ts`, et nulle part ailleurs. « Ouvrir la vue MJ » mène à `/campagnes/:campaignId`, comme le titre de la carte. Tant que leur route n'existe pas, elles affichent la page introuvable, sauf `/campagnes/nouvelle`, prise par `/campagnes/:campaignId`, qui affiche la vue MJ. Chaque route s'ajoutera à côté de `:campaignId` : React Router classe les segments fixes avant les paramètres, `campagnes/nouvelle` passera donc devant sans autre changement.
 
 ### Les mises en page
 
@@ -110,7 +127,7 @@ RouteTitleLayout             route racine sans path : titre, focus, région de s
 ├── ThemePreferenceLayout    route sans path : le seul état de palette, partagé
 │   ├── AuthLayout           route sans path : panneau de marque, main, bascule de palette en pied de page
 │   │   └── /connexion, /inscription
-│   └── AppLayout            lien d'évitement, en-tête (avec la bascule de palette), navigation, main
+│   └── AppLayout            lien d'évitement, barre (marque, navigation, bascule de palette), main
 │       └── les autres routes, sauf /vue-joueurs
 └── PlayerDisplayLayout      un main seul : pas de navigation sur l'écran partagé
     └── /vue-joueurs
@@ -119,7 +136,7 @@ RouteTitleLayout             route racine sans path : titre, focus, région de s
 - **`AuthLayout`** sert aux écrans d'accès, avant la connexion : un panneau de marque (logo, nom, accroche), le `main` et un pied de page (`<footer>`) avec la bascule de palette, en bas à droite. Elle n'a **pas de navigation**, puisque ses liens mènent à des écrans protégés. C'est une route **sans `path`** : elle choisit seulement la mise en page, et ses enfants gardent leur adresse (`/connexion`, pas `/auth/connexion`).
 - **`ThemePreferenceLayout`** porte le seul état de palette et pose `data-theme` sur `<html>` ; l'`AuthLayout` et l'`AppLayout` le lisent avec `useThemePalette()`. Comme elle reste affichée de la connexion à l'application, un choix fait sur l'une reste appliqué sur l'autre (voir [theme.md](theme.md#le-choix-de-lutilisateur)).
 
-- **`AppLayout`** affiche, dans cet ordre, le lien d'évitement « Aller au contenu » (WCAG 2.4.1), l'en-tête, la navigation (`aria-label="Navigation principale"`, avec des `NavLink` qui posent `aria-current="page"`) et le `main`. Le lien d'évitement déplace le focus sur le `main` sans modifier le fragment de l'adresse, qui porte le code d'invitation de `/rejoindre`.
+- **`AppLayout`** affiche, dans cet ordre, le lien d'évitement « Aller au contenu » (WCAG 2.4.1), la barre de l'application et le `main`. La barre (`<header>`, styles dans `AppLayout.module.css`) contient, de gauche à droite, la marque (`LanternLogo` et le nom, lien vers `/campagnes`), la navigation (`aria-label="Navigation principale"`, avec des `NavLink` qui posent `aria-current="page"`) et les actions (la bascule de palette). L'ordre de tabulation suit cet ordre visuel. Sur un petit écran, la navigation passe sous la marque. Le lien d'évitement déplace le focus sur le `main` sans modifier le fragment de l'adresse, qui porte le code d'invitation de `/rejoindre`.
 - **`PlayerDisplayLayout`** ne garde que le `main` : la vue joueurs est affichée sur l'écran partagé, sans lien vers les écrans du MJ. Il impose la palette « table de jeu » et le texte agrandi, sur `<html>` (voir [theme.md](theme.md#la-vue-joueurs)).
 - Chaque page n'a donc qu'**un seul** `main`, fourni par sa mise en page. Une View ne crée jamais de `main`.
 
@@ -155,7 +172,7 @@ Une région `role="status"` **toujours présente**, dans le `main` de chaque mis
 
 Le code d'invitation et le jeton d'affichage sont passés dans le **fragment** (`#…`), jamais dans un paramètre `?…=` : le navigateur n'envoie jamais le fragment au serveur, qui ne peut donc pas l'écrire dans ses journaux.
 
-- **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`.
+- **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`. Le formulaire « Rejoindre une campagne » de la liste (`useInvitationCodeForm`) ne rejoint rien lui-même : il ouvre cette adresse avec le code saisi, ou avec celui d'un lien d'invitation collé tel quel.
 - **`/vue-joueurs#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. Sans jeton, la page explique d'ouvrir la vue depuis l'écran du MJ.
 
 ### Le chargement à la demande

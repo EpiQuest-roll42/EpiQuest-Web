@@ -7,7 +7,9 @@ import { isRouteHandle } from '../RouteHandle';
 import { RouteStatusRegion } from './RouteStatusRegion';
 import { RouteLoadingFallback } from './RouteLoadingFallback';
 import { useThemePalette } from '../useThemePalette';
+import { LanternLogo } from '../../components/LanternLogo';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import styles from './AppLayout.module.css';
 
 export function DocumentTitleManager() {
   const matches = useMatches();
@@ -41,24 +43,34 @@ export function AppLayout() {
         Aller au contenu
       </a>
 
-      <header>
-        <Link to="/campagnes">Lanterne</Link>
-        <ThemeToggle
-          isTablePalette={palette === 'table'}
-          onToggle={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
-        />
-      </header>
+      <header className={styles.header}>
+        <Link to="/campagnes" className={styles.brand}>
+          <LanternLogo className={styles.brandLogo} />
+          <span className={styles.brandName}>Lanterne</span>
+        </Link>
 
-      <nav aria-label="Navigation principale">
-        <ul>
-          <li>
-            <NavLink to="/campagnes">Mes campagnes</NavLink>
-          </li>
-          <li>
-            <NavLink to="/rejoindre">Rejoindre une campagne</NavLink>
-          </li>
-        </ul>
-      </nav>
+        <nav aria-label="Navigation principale" className={styles.nav}>
+          <ul className={styles.navList}>
+            <li>
+              <NavLink to="/campagnes" className={styles.navLink}>
+                Mes campagnes
+              </NavLink>
+            </li>
+            <li>
+              <NavLink to="/rejoindre" className={styles.navLink}>
+                Rejoindre une campagne
+              </NavLink>
+            </li>
+          </ul>
+        </nav>
+
+        <div className={styles.actions}>
+          <ThemeToggle
+            isTablePalette={palette === 'table'}
+            onToggle={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
+          />
+        </div>
+      </header>
 
       <main id="contenu-principal" ref={mainRef} tabIndex={-1}>
         <RouteStatusRegion />

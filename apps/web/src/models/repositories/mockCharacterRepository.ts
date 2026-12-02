@@ -33,6 +33,7 @@ import { ApiError } from './ApiError';
 import type { CharacterRepository } from './CharacterRepository';
 import { createMockRollResult } from './mockDice';
 import {
+  MOCK_DEMO_CAMPAIGN_CHARACTERS,
   MOCK_DEMO_CAMPAIGN_NAMES,
   MOCK_DEMO_CHARACTER,
   MOCK_DEMO_CREATED_AT,
@@ -95,8 +96,22 @@ function createState(): MockCharacterState {
   demoCharacter.createdAt = MOCK_DEMO_CREATED_AT;
   demoCharacter.updatedAt = MOCK_DEMO_UPDATED_AT;
 
+  const campaignCharacters = MOCK_DEMO_CAMPAIGN_CHARACTERS.filter(
+    ({ character }) => character.id !== demoCharacter.id,
+  ).map(({ character, campaign }) => {
+    const campaignCharacter = completeCreation(createDraftCharacter(character.id, character.name));
+    campaignCharacter.species = character.species;
+    campaignCharacter.class = character.class;
+    campaignCharacter.campaign = campaign;
+    campaignCharacter.createdAt = MOCK_DEMO_CREATED_AT;
+    campaignCharacter.updatedAt = MOCK_DEMO_UPDATED_AT;
+    return campaignCharacter;
+  });
+
   return {
-    characters: new Map([[demoCharacter.id, demoCharacter]]),
+    characters: new Map(
+      [demoCharacter, ...campaignCharacters].map((character) => [character.id, character]),
+    ),
     rolledAbilityScores: new Map(),
     choices: new Map(),
     nextId: 22,
