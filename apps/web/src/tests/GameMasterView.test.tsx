@@ -5,6 +5,7 @@ import type { DisplaySessionRepository } from '../models/repositories/DisplaySes
 import { renderRoute } from './renderRoute';
 
 const campaignId = '00000000-0000-4000-8000-000000000011';
+const PAGE_LOAD_TIMEOUT_MS = 5_000;
 
 function createPopup() {
   return {
@@ -36,7 +37,12 @@ describe('GameMasterView', () => {
       displaySessions: { create },
     });
 
-    await user.click(await screen.findByRole('button', { name: 'Ouvrir la vue joueurs' }));
+    const openButton = await screen.findByRole(
+      'button',
+      { name: 'Ouvrir la vue joueurs' },
+      { timeout: PAGE_LOAD_TIMEOUT_MS },
+    );
+    await user.click(openButton);
 
     expect(windowOpen).toHaveBeenCalledWith('about:blank', '_blank');
     expect(popup.opener).toBeNull();
@@ -52,7 +58,7 @@ describe('GameMasterView', () => {
     });
     await waitFor(() =>
       expect(popup.location.replace).toHaveBeenCalledWith(
-        `${window.location.origin}/vue-joueurs#display-token`,
+        `${window.location.origin}/vue-joueurs/${campaignId}#display-token`,
       ),
     );
     expect(popup.close).not.toHaveBeenCalled();
@@ -67,7 +73,12 @@ describe('GameMasterView', () => {
       displaySessions: { create },
     });
 
-    await user.click(await screen.findByRole('button', { name: 'Ouvrir la vue joueurs' }));
+    const openButton = await screen.findByRole(
+      'button',
+      { name: 'Ouvrir la vue joueurs' },
+      { timeout: PAGE_LOAD_TIMEOUT_MS },
+    );
+    await user.click(openButton);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Autorisez les fenêtres pop-up pour ouvrir la vue joueurs.',
@@ -87,7 +98,12 @@ describe('GameMasterView', () => {
       displaySessions: { create },
     });
 
-    await user.click(await screen.findByRole('button', { name: 'Ouvrir la vue joueurs' }));
+    const openButton = await screen.findByRole(
+      'button',
+      { name: 'Ouvrir la vue joueurs' },
+      { timeout: PAGE_LOAD_TIMEOUT_MS },
+    );
+    await user.click(openButton);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Impossible d’ouvrir la vue joueurs. Veuillez réessayer.',

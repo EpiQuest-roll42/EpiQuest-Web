@@ -13,6 +13,7 @@ import { isRouteHandle } from '../app/RouteHandle';
 import { appRoutes } from '../app/routes';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 
@@ -26,6 +27,7 @@ function renderWithRepositories(ui: ReactNode) {
         repositories={{
           campaigns: createMockCampaignRepository(),
           displaySessions: createMockDisplaySessionRepository(),
+          playerScenes: createMockPlayerSceneRepository(),
           session: createMockSessionRepository(),
         }}
       >

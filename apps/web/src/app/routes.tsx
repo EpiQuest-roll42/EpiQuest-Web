@@ -81,6 +81,14 @@ export const appRoutes: RouteObject[] = [
             },
             handle: { title: 'Vue joueurs' } satisfies RouteHandle,
           },
+          {
+            path: ':campaignId',
+            lazy: async () => {
+              const { PlayerDisplayView } = await import('../views/PlayerDisplayView');
+              return { Component: PlayerDisplayView };
+            },
+            handle: { title: 'Vue joueurs' } satisfies RouteHandle,
+          },
         ],
       },
     ],
