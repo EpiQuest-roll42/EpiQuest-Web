@@ -28,6 +28,36 @@ describe('player scene repositories', () => {
     expect(scene.initiative[0]).not.toHaveProperty('score');
   });
 
+  it('returns a party map without GM-only data in the mock repository', async () => {
+    const repository = createMockPlayerSceneRepository();
+    const scene = await repository.getScene(MOCK_DEMO_IDS.gameMasterCampaign, 'mock-display-token');
+
+    expect(scene.activeMap).toMatchObject({
+      view: 'party',
+      name: 'Le vieux phare',
+      fog: {
+        visible: { encoding: 'bitset' },
+        explored: { encoding: 'bitset' },
+      },
+      tokens: [
+        { kind: 'character', name: 'Mira' },
+        { kind: 'creature', displayName: 'Brute des brumes', healthState: 'wounded' },
+      ],
+    });
+
+    const map = scene.activeMap;
+    expect(map).not.toBeNull();
+    if (map === null) {
+      throw new Error('The demo player scene should contain a map.');
+    }
+
+    const creature = map.tokens.find((token) => token.kind === 'creature');
+    expect(creature).not.toHaveProperty('hitPoints');
+    expect(creature).not.toHaveProperty('monster');
+    expect(map.walls[0]).not.toHaveProperty('id');
+    expect(map.doors[0]).not.toHaveProperty('secret');
+  });
+
   it('requests the party scene with the display token and without cookies', async () => {
     let request: Request | undefined;
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
