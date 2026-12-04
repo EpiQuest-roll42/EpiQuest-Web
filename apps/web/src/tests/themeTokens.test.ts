@@ -497,6 +497,30 @@ describe('charter components', () => {
       background: 'var(--team-enemy)',
     });
   });
+
+  it('distinguishes visible, explored and hidden map cells with charter colors and patterns', () => {
+    expect(readCssDeclarations(componentsCss, '.player-map__cell--visible')).toMatchObject({
+      background: 'var(--bg-surface)',
+    });
+    expect(readCssDeclarations(componentsCss, '.player-map__cell--explored')).toMatchObject({
+      'background-color': 'var(--bg-raised)',
+    });
+    expect(
+      readCssDeclarations(componentsCss, '.player-map__cell--explored')['background-image'],
+    ).toContain('repeating-linear-gradient');
+    expect(readCssDeclarations(componentsCss, '.player-map__cell--hidden')).toMatchObject({
+      'background-color': 'var(--bg-fog)',
+    });
+    expect(
+      readCssDeclarations(componentsCss, '.player-map__cell--hidden')['background-image'],
+    ).toContain('repeating-linear-gradient');
+    expect(readCssDeclarations(componentsCss, '.player-map__wall')).toMatchObject({
+      stroke: 'var(--text-primary)',
+    });
+    expect(readCssDeclarations(componentsCss, '.player-map__door')).toMatchObject({
+      stroke: 'var(--accent-default)',
+    });
+  });
 });
 
 describe('lantern logo', () => {

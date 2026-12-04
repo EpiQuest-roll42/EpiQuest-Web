@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 
 export interface PlayerDisplayScreenState {
   hasToken: boolean;
+  displayToken: string;
 }
 
 export function usePlayerDisplay(): PlayerDisplayScreenState {
@@ -19,5 +20,5 @@ export function usePlayerDisplay(): PlayerDisplayScreenState {
     }
   }, [location.pathname, location.search, navigate, token]);
 
-  return { hasToken: token !== '' };
+  return { hasToken: token !== '', displayToken: token };
 }
