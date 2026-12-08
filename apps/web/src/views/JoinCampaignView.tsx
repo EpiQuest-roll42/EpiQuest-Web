@@ -85,7 +85,7 @@ export function JoinCampaignView() {
           >
             <TextField
               ref={codeRef}
-              label="Code d\'invitation"
+              label="Code d'invitation"
               name="invitationCode"
               required
               value={invitationCode}
