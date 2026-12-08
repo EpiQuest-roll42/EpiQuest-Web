@@ -21,14 +21,13 @@ import {
   type PasswordStrength,
 } from './passwordStrength';
 import { getSafeReturnTo } from './returnTo';
+import { checkUsername } from './usernameRules';
 import { currentUserQueryKey, useSession } from './useSession';
 
 export { TOO_MANY_ATTEMPTS_MESSAGE } from './formErrors';
 export const REGISTER_FAILED_MESSAGE = 'Inscription impossible pour le moment. Réessayez.';
 export const PASSWORDS_DIFFER_MESSAGE = 'Les deux mots de passe ne sont pas identiques.';
-export const USERNAME_FORMAT_MESSAGE = 'Uniquement des lettres sans accent, des chiffres et _.';
-
-const USERNAME_PATTERN = /^[a-zA-Z0-9_]+$/;
+export { USERNAME_FORMAT_MESSAGE } from './usernameRules';
 
 const REGISTER_FIELDS = [
   'username',
@@ -43,7 +42,6 @@ export type RegisterFocusRequest = FocusRequest<FormField>;
 
 const NO_FIELD_ERRORS = noFieldErrors(FORM_FIELDS);
 const REGISTER_ERROR_MESSAGES = { fallback: REGISTER_FAILED_MESSAGE };
-const USERNAME_LENGTH = { min: 3, max: 20 };
 const PASSWORD_LENGTH = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH };
 
 export interface RegisterScreenState {
@@ -82,14 +80,6 @@ function checkLength(
     return describeFieldError({ field, code: 'too_long', params: { max } });
   }
   return null;
-}
-
-function checkUsername(username: string): string | null {
-  const lengthError = checkLength('username', username, USERNAME_LENGTH);
-  if (lengthError !== null) {
-    return lengthError;
-  }
-  return USERNAME_PATTERN.test(username) ? null : USERNAME_FORMAT_MESSAGE;
 }
 
 function checkConfirmation(password: string, confirmPassword: string): string | null {
