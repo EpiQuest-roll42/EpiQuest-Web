@@ -6,16 +6,16 @@ Cette page décrit les composants de la charte graphique (`docs/charte-graphique
 
 ## Les fichiers
 
-| Fichier                                         | Contenu                                                                                           |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `apps/web/src/components/Button.tsx`            | Le bouton.                                                                                        |
-| `apps/web/src/components/TextField.tsx`         | Le champ de texte.                                                                                |
-| `apps/web/src/components/LanternLogo.tsx`       | Le symbole de Lanterne, en SVG, qui prend la couleur du texte.                                    |
-| `apps/web/src/components/ThemeToggle.tsx`       | La bascule de palette (soleil ou lune), construite sur `Button`.                                  |
-| `apps/web/src/components/Token.tsx`             | Le pion.                                                                                          |
-| `apps/web/src/components/tokenLabels.ts`        | Les types du pion, ses initiales et son nom accessible, sans React.                               |
-| `apps/web/src/viewModels/fieldErrorMessages.ts` | La traduction d'un code d'erreur de l'API en message (`describeFieldError`).                      |
-| `apps/web/src/theme/components.css`             | Les styles des composants, uniquement à partir des variables de la charte ([theme.md](theme.md)). |
+| Fichier                                         | Contenu                                                                                                                   |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/components/Button.tsx`            | Le bouton.                                                                                                                |
+| `apps/web/src/components/TextField.tsx`         | Le champ de texte.                                                                                                        |
+| `apps/web/src/components/LanternLogo.tsx`       | Le symbole de Lanterne, en SVG, qui prend la couleur du texte.                                                            |
+| `apps/web/src/components/ThemeToggle.tsx`       | La bascule de palette (soleil ou lune), construite sur `Button`.                                                          |
+| `apps/web/src/components/Token.tsx`             | Le pion.                                                                                                                  |
+| `apps/web/src/components/tokenLabels.ts`        | Les types du pion, ses initiales et son nom accessible, sans React.                                                       |
+| `apps/web/src/viewModels/fieldErrorMessages.ts` | La traduction d'un code d'erreur de l'API en message (`describeFieldError`).                                              |
+| `apps/web/src/theme/components.css`             | Les styles des composants et de la grille joueurs, uniquement à partir des variables de la charte ([theme.md](theme.md)). |
 
 Les composants ne dépendent ni du Model ni des ViewModels : ils reçoivent tout par leurs props. Une View les utilise, et c'est son ViewModel qui prépare leurs valeurs (le message d'erreur traduit, l'état de santé d'une créature).
 
@@ -169,7 +169,7 @@ L'API ne renvoie jamais de phrase, seulement un code et ses paramètres (`FieldE
 | `src/tests/ThemeToggle.test.tsx`       | Soleil ou lune selon la palette, `aria-pressed`, nom fixe, icône masquée, clic, Entrée et Espace, axe dans les deux états.                                                            |
 | `src/tests/Token.test.tsx`             | Initiales, noms accessibles, aucun PV pour une créature, états du contrat, forme selon le camp, sélection au clavier.                                                                 |
 | `src/tests/fieldErrorMessages.test.ts` | Chaque code, ses paramètres, et un code inconnu qui ne montre rien de l'API.                                                                                                          |
-| `src/tests/themeTokens.test.ts`        | Les styles : taille minimale, variantes, champ en erreur, forme des pions, aucune couleur en dur.                                                                                     |
+| `src/tests/themeTokens.test.ts`        | Les styles : taille minimale, variantes, champ en erreur, forme des pions, motifs du brouillard, aucune couleur en dur.                                                               |
 
 - Chaque composant passe **axe dans chaque variante et chaque état, dans les deux palettes** (`src/tests/axeHelpers.ts`). jsdom ne calcule aucun rendu : axe y vérifie la structure et les noms, pas les contrastes, qui sont vérifiés depuis les variables et à la main dans un navigateur ([protocole](../accessibilite/README.md#2-vérifications-manuelles)).
 - Les règles de typage (bouton icône sans `label`, champ avec placeholder, créature avec des PV) sont vérifiées par des `@ts-expect-error` : si une règle saute, `pnpm typecheck` échoue.
@@ -179,3 +179,4 @@ L'API ne renvoie jamais de phrase, seulement un code et ses paramètres (`FieldE
 - **L'état désactivé** n'est pas défini par la charte : il est rendu par une opacité réduite. À valider et à ajouter à la charte.
 - **Le badge d'état** (Indemne, Blessé, Gravement blessé, À terre) et la **case à cocher** de la charte ne sont pas encore des composants. Le contrat ne connaît d'ailleurs que trois états (`unharmed`, `wounded`, `down`) : « Gravement blessé » de la charte n'a pas d'équivalent.
 - **Le champ** ne couvre que les saisies d'une ligne : pas encore de zone de texte ni de liste déroulante.
+- La grille de la vue joueurs est un rendu propre à cet écran, pas un composant générique de la charte.
