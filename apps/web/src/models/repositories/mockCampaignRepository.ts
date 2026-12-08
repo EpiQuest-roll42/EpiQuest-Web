@@ -4,6 +4,7 @@ import type {
   CampaignSummary,
   CampaignSummaryPage,
   CampaignView,
+  InvitationPreview,
   Problem,
   UserPublic,
 } from '../api/schema';
@@ -14,6 +15,7 @@ import {
   MOCK_DEMO_CHARACTER,
   MOCK_DEMO_CREATED_AT,
   MOCK_DEMO_IDS,
+  MOCK_DEMO_JOINABLE_INVITATION_CODE,
   MOCK_DEMO_LONG_NAME_CHARACTER,
   MOCK_DEMO_OTHER_GAME_MASTER,
   MOCK_DEMO_SOLO_CHARACTER,
@@ -85,10 +87,10 @@ const olderGameMasterCampaigns: [name: string, playerCount: number, createdAt: s
   ['Le Puits aux Échos', 2, '2026-06-25T19:00:00Z'],
   ['Les Loups de Haute-Lande', 4, '2026-06-10T19:00:00Z'],
   ['Le Sceau brisé', 3, '2026-05-27T19:00:00Z'],
-  ['La Caravane d’Ambre', 6, '2026-05-11T19:00:00Z'],
+  ["La Caravane d'Ambre", 6, '2026-05-11T19:00:00Z'],
   ['Le Temple englouti', 2, '2026-04-26T19:00:00Z'],
-  ['Les Mines d’Argentfer', 4, '2026-04-09T19:00:00Z'],
-  ['L’Archipel oublié', 5, '2026-03-21T19:00:00Z'],
+  ["Les Mines d'Argentfer", 4, '2026-04-09T19:00:00Z'],
+  ["L'Archipel oublié", 5, '2026-03-21T19:00:00Z'],
 ];
 
 const initialCampaigns: CampaignView[] = [
@@ -118,7 +120,7 @@ const initialCampaigns: CampaignView[] = [
   } satisfies CampaignPlayerView,
   {
     ...gameMasterCampaign(101, 'La Crypte du Veilleur', 0, '2026-10-30T20:30:00Z'),
-    description: 'Prête à jouer : aucun joueur n’a encore rejoint.',
+    description: "Prête à jouer : aucun joueur n'a encore rejoint.",
   },
   {
     viewerRole: 'player',
@@ -131,7 +133,7 @@ const initialCampaigns: CampaignView[] = [
   } satisfies CampaignPlayerView,
   gameMasterCampaign(
     102,
-    'Les Chroniques des Sept Rivières et du Royaume englouti d’Ys',
+    "Les Chroniques des Sept Rivières et du Royaume englouti d'Ys",
     3,
     '2026-10-24T17:45:00Z',
   ),
@@ -159,6 +161,24 @@ const initialCampaigns: CampaignView[] = [
   ),
 ];
 
+const joinableCampaigns = new Map<string, CampaignPlayerView>([
+  [
+    MOCK_DEMO_JOINABLE_INVITATION_CODE,
+    {
+      viewerRole: 'player',
+      id: MOCK_DEMO_IDS.joinableCampaign,
+      name: MOCK_DEMO_CAMPAIGN_NAMES.joinable,
+      description: 'Une forteresse côtière que la marée isole deux fois par jour.',
+      gm: CAPTAIN_GAME_MASTER,
+      playerCount: 3,
+      myCharacter: null,
+      createdAt: '2026-11-05T19:00:00Z',
+    },
+  ],
+]);
+
+const INVITATION_CODE_INPUT_PATTERN = /^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/i;
+
 function delay(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
 }
@@ -169,6 +189,7 @@ function createProblem(
   title: string,
   detail: string,
   instance: string,
+  errors?: Problem['errors'],
 ): Problem {
   return {
     type,
@@ -176,6 +197,7 @@ function createProblem(
     status,
     detail,
     instance,
+    ...(errors === undefined ? {} : { errors }),
   };
 }
 
@@ -200,6 +222,43 @@ function clone<T>(value: T): T {
 export function createMockCampaignRepository(): CampaignRepository {
   const campaigns = new Map(initialCampaigns.map((campaign) => [campaign.id, clone(campaign)]));
   let nextCampaignId = 13;
+
+  function findInvitedCampaign(code: string, instance: string): CampaignView {
+    if (!INVITATION_CODE_INPUT_PATTERN.test(code)) {
+      throw new ApiError(
+        createProblem(
+          400,
+          '/problems/validation-error',
+          'Bad Request',
+          'The invitation code is invalid.',
+          instance,
+          [{ field: 'code', code: 'invalid_format' }],
+        ),
+      );
+    }
+
+    const normalizedCode = code.toUpperCase();
+    const joinable = joinableCampaigns.get(normalizedCode);
+    const campaign =
+      joinable === undefined
+        ? [...campaigns.values()].find(
+            (candidate) =>
+              candidate.viewerRole === 'gm' && candidate.invitation.code === normalizedCode,
+          )
+        : (campaigns.get(joinable.id) ?? joinable);
+    if (campaign === undefined) {
+      throw new ApiError(
+        createProblem(
+          404,
+          '/problems/not-found',
+          'Not Found',
+          'The invitation code is unknown or has been renewed.',
+          instance,
+        ),
+      );
+    }
+    return campaign;
+  }
 
   return {
     async list(params): Promise<CampaignSummaryPage> {
@@ -278,6 +337,42 @@ export function createMockCampaignRepository(): CampaignRepository {
       };
       campaigns.set(campaign.id, campaign);
       return clone(campaign);
+    },
+
+    async lookupInvitation(code): Promise<InvitationPreview> {
+      await delay();
+
+      const campaign = findInvitedCampaign(code, '/invitations/lookup');
+      return clone({
+        campaignName: campaign.name,
+        gm: campaign.gm,
+        playerCount: campaign.playerCount,
+      });
+    },
+
+    async join(input): Promise<CampaignPlayerView> {
+      await delay();
+
+      const campaign = findInvitedCampaign(input.code, '/campaigns/join');
+      if (campaign.viewerRole === 'gm' || campaigns.has(campaign.id)) {
+        throw new ApiError(
+          createProblem(
+            409,
+            '/problems/conflict',
+            'Conflict',
+            'The user is already a member of this campaign.',
+            '/campaigns/join',
+            [{ field: 'code', code: 'already_member' }],
+          ),
+        );
+      }
+
+      const joined: CampaignPlayerView = {
+        ...clone(campaign),
+        playerCount: campaign.playerCount + 1,
+      };
+      campaigns.set(joined.id, joined);
+      return clone(joined);
     },
   };
 }

@@ -33,5 +33,15 @@ export function createHttpCampaignRepository(client: ApiClient): CampaignReposit
       const result = await client.POST('/campaigns', { body: input });
       return unwrap(result);
     },
+
+    async lookupInvitation(code) {
+      const result = await client.POST('/invitations/lookup', { body: { code } });
+      return unwrap(result);
+    },
+
+    async join(input) {
+      const result = await client.POST('/campaigns/join', { body: input });
+      return unwrap(result);
+    },
   };
 }
