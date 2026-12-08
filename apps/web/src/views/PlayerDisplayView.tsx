@@ -25,7 +25,7 @@ export function PlayerDisplayView() {
     <>
       <h1 tabIndex={-1}>Vue joueurs</h1>
       {!hasToken || !hasCampaignId ? (
-        <p>Ouvrez la vue depuis l\'écran du maître du jeu pour afficher la partie.</p>
+        <p>Ouvrez la vue depuis l'écran du maître du jeu pour afficher la partie.</p>
       ) : isLoading ? (
         <p role="status">Chargement de la vue joueurs…</p>
       ) : error !== null ? (
@@ -48,7 +48,7 @@ export function PlayerDisplayView() {
                   <p aria-live="polite">{scene.currentTurnLabel}</p>
                 )}
                 {scene.turns.length === 0 ? (
-                  <p>Aucun combattant dans l\'ordre des tours.</p>
+                  <p>Aucun combattant dans l'ordre des tours.</p>
                 ) : (
                   <ol aria-label="Ordre des tours">
                     {scene.turns.map((turn) => (
