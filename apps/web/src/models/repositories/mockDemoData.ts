@@ -25,14 +25,18 @@ export const MOCK_DEMO_IDS = {
   longNamesPlayerCampaign: '00000000-0000-4000-8100-000000000002',
   soloCharacter: '00000000-0000-4000-8200-000000000001',
   longNameCharacter: '00000000-0000-4000-8200-000000000002',
+  joinableCampaign: '00000000-0000-4000-8400-000000000001',
 } satisfies Record<string, Id>;
 
 export const MOCK_DEMO_CAMPAIGN_NAMES = {
   gameMaster: 'La Mine perdue',
   player: 'Les Brumes du Nord',
   soloPlayer: 'Les Sentiers de Givre',
-  longNamesPlayer: 'Les Cendres d’Orvalle',
+  longNamesPlayer: "Les Cendres d'Orvalle",
+  joinable: 'Le Bastion des Marées',
 } as const;
+
+export const MOCK_DEMO_JOINABLE_INVITATION_CODE = 'B4STN-M4R3S';
 
 export const MOCK_DEMO_CREATED_AT = '2026-11-02T18:15:00Z';
 export const MOCK_DEMO_UPDATED_AT = '2026-11-03T10:00:00Z';
@@ -67,7 +71,7 @@ export const MOCK_DEMO_SOLO_CHARACTER: CharacterBrief = {
 export const MOCK_DEMO_LONG_NAME_CHARACTER: CharacterBrief = {
   ...MOCK_DEMO_CHARACTER,
   id: MOCK_DEMO_IDS.longNameCharacter,
-  name: 'Aldérick Fendlebrume de la Haute-Tour d’Ivoire et des Marais',
+  name: "Aldérick Fendlebrume de la Haute-Tour d'Ivoire et des Marais",
 };
 
 export const MOCK_DEMO_CAMPAIGN_CHARACTERS: readonly {

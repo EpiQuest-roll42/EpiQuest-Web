@@ -3,7 +3,12 @@ import type { CampaignRole, CampaignSummary } from '../models/api/schema';
 import { ApiError } from '../models/repositories/ApiError';
 import type { CampaignRepository } from '../models/repositories/CampaignRepository';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
+import {
+  MOCK_DEMO_CAMPAIGN_NAMES,
+  MOCK_DEMO_CHARACTER,
+  MOCK_DEMO_IDS,
+  MOCK_DEMO_JOINABLE_INVITATION_CODE,
+} from '../models/repositories/mockDemoData';
 
 async function listAllCampaigns(
   repository: CampaignRepository,
@@ -49,7 +54,6 @@ describe('createMockCampaignRepository', () => {
       expect(campaign.name.trim().length).toBeGreaterThanOrEqual(3);
       expect(campaign.name.length).toBeLessThanOrEqual(60);
       expect(campaign.gm.username).toMatch(/^[a-zA-Z0-9_]{3,20}$/);
-      // Le compte de démo compte parmi les joueurs des campagnes où il joue.
       expect(campaign.playerCount).toBeGreaterThanOrEqual(campaign.myRole === 'player' ? 1 : 0);
     }
   });
@@ -66,6 +70,7 @@ describe('createMockCampaignRepository', () => {
     );
     expect(codes).not.toContain(null);
     expect(new Set(codes).size).toBe(codes.length);
+    expect(codes).not.toContain(MOCK_DEMO_JOINABLE_INVITATION_CODE);
   });
 
   it('needs more than one page with the default limit of the contract', async () => {
@@ -143,5 +148,89 @@ describe('createMockCampaignRepository', () => {
         status: 400,
       },
     });
+  });
+});
+
+describe('createMockCampaignRepository invitations', () => {
+  it('previews the demonstration campaign, whatever the case of the code', async () => {
+    const repository = createMockCampaignRepository();
+
+    await expect(
+      repository.lookupInvitation(MOCK_DEMO_JOINABLE_INVITATION_CODE.toLowerCase()),
+    ).resolves.toEqual({
+      campaignName: MOCK_DEMO_CAMPAIGN_NAMES.joinable,
+      gm: { id: '00000000-0000-4000-8300-000000000001', username: 'CapitaineAzur' },
+      playerCount: 3,
+    });
+    const campaigns = await listAllCampaigns(repository);
+    expect(campaigns.map((campaign) => campaign.id)).not.toContain(MOCK_DEMO_IDS.joinableCampaign);
+  });
+
+  it('joins the demonstration campaign as a player, without a character, and lists it', async () => {
+    const repository = createMockCampaignRepository();
+
+    const joined = await repository.join({ code: MOCK_DEMO_JOINABLE_INVITATION_CODE });
+
+    expect(joined).toMatchObject({
+      viewerRole: 'player',
+      id: MOCK_DEMO_IDS.joinableCampaign,
+      name: MOCK_DEMO_CAMPAIGN_NAMES.joinable,
+      playerCount: 4,
+      myCharacter: null,
+    });
+    expect(joined).not.toHaveProperty('invitation');
+    const players = await listAllCampaigns(repository, 'player');
+    expect(players.map((campaign) => campaign.id)).toContain(MOCK_DEMO_IDS.joinableCampaign);
+    await expect(
+      repository.lookupInvitation(MOCK_DEMO_JOINABLE_INVITATION_CODE),
+    ).resolves.toMatchObject({ playerCount: 4 });
+  });
+
+  it('answers 409 already_member to a second join and to the code of an own campaign', async () => {
+    const repository = createMockCampaignRepository();
+    await repository.join({ code: MOCK_DEMO_JOINABLE_INVITATION_CODE });
+    const conflict = {
+      problem: {
+        type: '/problems/conflict',
+        status: 409,
+        errors: [{ field: 'code', code: 'already_member' }],
+      },
+    };
+
+    await expect(
+      repository.join({ code: MOCK_DEMO_JOINABLE_INVITATION_CODE }),
+    ).rejects.toMatchObject(conflict);
+    await expect(repository.lookupInvitation('7KQ2M-9XMAT')).resolves.toMatchObject({
+      campaignName: MOCK_DEMO_CAMPAIGN_NAMES.gameMaster,
+    });
+    await expect(repository.join({ code: '7KQ2M-9XMAT' })).rejects.toMatchObject(conflict);
+  });
+
+  it('answers 404 to an unknown code and 400 to a code out of the contract format', async () => {
+    const repository = createMockCampaignRepository();
+
+    await expect(repository.lookupInvitation('ZZZZZ-ZZZZZ')).rejects.toMatchObject({
+      problem: { type: '/problems/not-found', status: 404 },
+    });
+    await expect(repository.join({ code: 'ZZZZZ-ZZZZZ' })).rejects.toMatchObject({
+      problem: { status: 404 },
+    });
+    for (const code of ['7KQ2M9XMAT', 'ABCDI-23456', '7KQ2M-9XMA']) {
+      await expect(repository.lookupInvitation(code)).rejects.toMatchObject({
+        problem: {
+          type: '/problems/validation-error',
+          status: 400,
+          errors: [{ field: 'code', code: 'invalid_format' }],
+        },
+      });
+    }
+  });
+
+  it('keeps joins isolated between repository instances', async () => {
+    await createMockCampaignRepository().join({ code: MOCK_DEMO_JOINABLE_INVITATION_CODE });
+
+    await expect(
+      createMockCampaignRepository().join({ code: MOCK_DEMO_JOINABLE_INVITATION_CODE }),
+    ).resolves.toMatchObject({ playerCount: 4 });
   });
 });

@@ -33,6 +33,12 @@ export function createRepositoriesWithList(list: CampaignRepository['list']): Re
       async create() {
         throw new Error('create is not used by the campaign-list ViewModel.');
       },
+      async lookupInvitation() {
+        throw new Error('lookupInvitation is not used by the campaign-list ViewModel.');
+      },
+      async join() {
+        throw new Error('join is not used by the campaign-list ViewModel.');
+      },
     },
     displaySessions: createMockDisplaySessionRepository(),
     playerRolls: createMockPlayerRollRepository(),

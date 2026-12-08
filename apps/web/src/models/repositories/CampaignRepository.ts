@@ -1,9 +1,13 @@
 import type {
   CampaignGmView,
+  CampaignPlayerView,
   CampaignRole,
   CampaignSummaryPage,
   CampaignView,
   CreateCampaignInput,
+  InvitationCodeInput,
+  InvitationPreview,
+  JoinCampaignInput,
   ParameterCampaignId,
   ParameterCursor,
   ParameterLimit,
@@ -17,4 +21,6 @@ export interface CampaignRepository {
   }): Promise<CampaignSummaryPage>;
   get(campaignId: ParameterCampaignId): Promise<CampaignView>;
   create(input: CreateCampaignInput): Promise<CampaignGmView>;
+  lookupInvitation(code: InvitationCodeInput): Promise<InvitationPreview>;
+  join(input: JoinCampaignInput): Promise<CampaignPlayerView>;
 }
