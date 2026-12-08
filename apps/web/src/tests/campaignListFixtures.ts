@@ -5,6 +5,7 @@ import { createMockPlayerSceneRepository } from '../models/repositories/mockPlay
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { CampaignSummary, CampaignSummaryPage } from '../models/api/schema';
 import type { Repositories } from '../models/repositories/Repositories';
+import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 
 export const campaignSummary: CampaignSummary = {
   id: '00000000-0000-4000-8000-000000000011',
@@ -43,6 +44,7 @@ export function createRepositoriesWithList(list: CampaignRepository['list']): Re
     displaySessions: createMockDisplaySessionRepository(),
     playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
+    users: createMockUserRepository(),
     session: createMockSessionRepository(null),
     auth: {
       async login() {

@@ -6,6 +6,7 @@ import { createHttpDisplaySessionRepository } from '../models/repositories/httpD
 import { createHttpPlayerRollRepository } from '../models/repositories/httpPlayerRollRepository';
 import { createHttpPlayerSceneRepository } from '../models/repositories/httpPlayerSceneRepository';
 import { createHttpSessionRepository } from '../models/repositories/httpSessionRepository';
+import { createHttpUserRepository } from '../models/repositories/httpUserRepository';
 
 const DEVELOPMENT_API_BASE_URL = 'http://localhost:3000/api/v1';
 
@@ -26,6 +27,7 @@ async function createMockRepositories(): Promise<Repositories> {
     { createMockPlayerRollRepository },
     { createMockPlayerSceneRepository },
     { createMockSessionRepository },
+    { createMockUserRepository },
     { createMockUserState, createSignedOutMockUserState },
   ] = await Promise.all([
     import('../models/repositories/mockAuthRepository'),
@@ -34,6 +36,7 @@ async function createMockRepositories(): Promise<Repositories> {
     import('../models/repositories/mockPlayerRollRepository'),
     import('../models/repositories/mockPlayerSceneRepository'),
     import('../models/repositories/mockSessionRepository'),
+    import('../models/repositories/mockUserRepository'),
     import('../models/repositories/mockUserState'),
   ]);
   const userState =
@@ -45,6 +48,7 @@ async function createMockRepositories(): Promise<Repositories> {
     playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
     session: createMockSessionRepository(undefined, userState),
+    users: createMockUserRepository(userState),
   };
 }
 
@@ -78,5 +82,6 @@ export async function createRepositories(): Promise<Repositories> {
     playerRolls: createHttpPlayerRollRepository(client),
     playerScenes: createHttpPlayerSceneRepository(client),
     session: createHttpSessionRepository(client),
+    users: createHttpUserRepository(client),
   };
 }

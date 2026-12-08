@@ -12,6 +12,7 @@ import { createMockDisplaySessionRepository } from '../models/repositories/mockD
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import type { Repositories } from '../models/repositories/Repositories';
+import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import {
   USERNAME_FORMAT_MESSAGE,
   PASSWORDS_DIFFER_MESSAGE,
@@ -76,6 +77,7 @@ function renderRegister(
     displaySessions: createMockDisplaySessionRepository(),
     playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
+    users: createMockUserRepository(),
     ...createAccount(register),
   };
   const visited: string[] = [];
