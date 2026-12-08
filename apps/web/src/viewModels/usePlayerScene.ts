@@ -82,7 +82,7 @@ export function usePlayerScene(displayToken: string): PlayerSceneScreenState {
     queryKey: ['player-display-scene', campaignId],
     queryFn: async () => {
       if (campaignId === undefined || displayToken === '') {
-        throw new Error('La campagne et le jeton d’affichage sont requis.');
+        throw new Error("La campagne et le jeton d'affichage sont requis.");
       }
       return toPlayerSceneView(await playerScenes.getScene(campaignId, displayToken));
     },

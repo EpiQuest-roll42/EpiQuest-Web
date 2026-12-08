@@ -80,6 +80,7 @@ Une ADR se lit en cinq minutes : lisez **Contexte** et **Décision**, les **Opti
 | Comment vérifier l'accessibilité d'un écran      | [Accessibilité](accessibilite/README.md) : tests automatiques et protocole manuel                   |
 | Une couleur, une taille de police, un espacement | [Thème](technique/theme.md) et `apps/web/src/theme/tokens.css`                                      |
 | Où mettre un nouvel écran                        | [Architecture du web](technique/architecture-web.md#ajouter-un-écran)                               |
+| Un écran pas encore maquetté                     | [Écrans à ajouter aux maquettes](maquettes/ecrans-a-ajouter.md)                                     |
 | Pourquoi on a choisi tel outil                   | [Journal des ADR](ADR/README.md)                                                                    |
 | Quelle tâche prendre                             | Le [Project GitHub](https://github.com/orgs/EpiQuest-roll42/projects), étiquette `good first issue` |
 | Ce qui a changé récemment                        | [`CHANGELOG.md`](../CHANGELOG.md), section « Non publié »                                           |

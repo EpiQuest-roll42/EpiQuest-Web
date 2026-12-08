@@ -6,7 +6,7 @@ const INVITATION_CODE_FIELDS = ['invitationCode'] as const;
 type InvitationCodeField = (typeof INVITATION_CODE_FIELDS)[number];
 const NO_FIELD_ERRORS = noFieldErrors(INVITATION_CODE_FIELDS);
 
-export const INVITATION_CODE_REQUIRED_MESSAGE = 'Saisis le code d’invitation.';
+export const INVITATION_CODE_REQUIRED_MESSAGE = "Saisis le code d'invitation.";
 
 export interface InvitationCodeFormState {
   invitationCode: string;

@@ -345,7 +345,7 @@ describe('CampaignListView', () => {
     render(<CampaignListView />);
 
     const panel = screen.getByRole('region', { name: 'Rejoindre une campagne' });
-    const field = within(panel).getByLabelText(/Code d’invitation/);
+    const field = within(panel).getByLabelText(/Code d\'invitation/);
     expect(field).toHaveValue('7KQ2M-9XMAT');
     expect(field).toBeRequired();
 
@@ -371,16 +371,16 @@ describe('CampaignListView', () => {
     mockedUseCampaignList.mockReturnValue(createScreenState());
     mockedUseInvitationCodeForm.mockReturnValue(
       createFormState({
-        invitationCodeError: 'Saisis le code d’invitation.',
+        invitationCodeError: "Saisis le code d'invitation.",
         focusRequest: { target: 'invitationCode' },
       }),
     );
 
     render(<CampaignListView />);
 
-    const field = screen.getByLabelText(/Code d’invitation/);
+    const field = screen.getByLabelText(/Code d\'invitation/);
     expect(field).toHaveFocus();
-    expect(field).toHaveAccessibleDescription('Saisis le code d’invitation.');
+    expect(field).toHaveAccessibleDescription("Saisis le code d'invitation.");
   });
 
   it('has no axe violations, with campaigns and with errors, in both palettes', async () => {
@@ -392,7 +392,7 @@ describe('CampaignListView', () => {
 
     mockedUseCampaignList.mockReturnValue(createScreenState({ error: 'Chargement impossible.' }));
     mockedUseInvitationCodeForm.mockReturnValue(
-      createFormState({ invitationCodeError: 'Saisis le code d’invitation.' }),
+      createFormState({ invitationCodeError: "Saisis le code d'invitation." }),
     );
     rerender(<CampaignListView />);
     await expectNoAxeViolationsInBothPalettes(container);

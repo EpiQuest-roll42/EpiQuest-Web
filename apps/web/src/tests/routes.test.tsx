@@ -5,6 +5,11 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
+import {
+  MOCK_DEMO_CAMPAIGN_NAMES,
+  MOCK_DEMO_IDS,
+  MOCK_DEMO_JOINABLE_INVITATION_CODE,
+} from '../models/repositories/mockDemoData';
 import { createMockAuthRepository, MOCK_LOGIN } from '../models/repositories/mockAuthRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
@@ -18,6 +23,7 @@ import type { Repositories } from '../models/repositories/Repositories';
 import { RepositoriesProvider } from '../app/RepositoriesProvider';
 import { initializeThemePreference } from '../app/themePreferenceDom';
 import { ThemePreferenceStorageProvider } from '../app/ThemePreferenceStorageProvider';
+import { campaignPath } from '../viewModels/campaignPaths';
 import { currentUserQueryKey } from '../viewModels/useSession';
 import { appRoutes } from '../app/routes';
 
@@ -353,7 +359,7 @@ describe('appRoutes', () => {
       queryClient.setQueryData(currentUserQueryKey, authenticatedUser);
     });
 
-    expect(await screen.findByText('7KQ2M-9XMAT')).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Code d\'invitation/)).toHaveValue('7KQ2M-9XMAT');
     expect(router.state.location.pathname).toBe('/rejoindre');
     expect(router.state.location.hash).toBe('#7KQ2M-9XMAT');
     router.dispose();
@@ -373,8 +379,52 @@ describe('appRoutes', () => {
     expect(document.activeElement).toBe(screen.getByLabelText(/Mot de passe/));
     await user.keyboard(`${MOCK_LOGIN.password}{Enter}`);
 
-    expect(await screen.findByText('7KQ2M-9XMAT')).toBeInTheDocument();
+    expect(await screen.findByLabelText(/Code d\'invitation/)).toHaveValue('7KQ2M-9XMAT');
     expect(router.state.location.pathname).toBe('/rejoindre');
+    router.dispose();
+  });
+
+  it('starts again from the code step with the new code when only the fragment changes', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes('/rejoindre#7KQ2M-9XMAT');
+    await user.click(await screen.findByRole('button', { name: 'Vérifier' }));
+    await screen.findByRole('heading', { level: 2, name: MOCK_DEMO_CAMPAIGN_NAMES.gameMaster });
+
+    await act(async () => {
+      await router.navigate(`/rejoindre#${MOCK_DEMO_JOINABLE_INVITATION_CODE}`);
+    });
+
+    expect(await screen.findByLabelText(/Code d\'invitation/)).toHaveValue(
+      MOCK_DEMO_JOINABLE_INVITATION_CODE,
+    );
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+    router.dispose();
+  });
+
+  it('joins a campaign from an invitation link with the keyboard only, after its preview', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoutes(`/rejoindre#${MOCK_DEMO_JOINABLE_INVITATION_CODE}`);
+    const code = await screen.findByLabelText(/Code d\'invitation/);
+    expect(code).toHaveValue(MOCK_DEMO_JOINABLE_INVITATION_CODE);
+
+    for (let presses = 0; presses < 10 && document.activeElement !== code; presses += 1) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(code);
+    await user.keyboard('{Enter}');
+
+    const previewTitle = await screen.findByRole('heading', {
+      level: 2,
+      name: MOCK_DEMO_CAMPAIGN_NAMES.joinable,
+    });
+    await waitFor(() => expect(document.activeElement).toBe(previewTitle));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Rejoindre' }));
+    await user.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(campaignPath(MOCK_DEMO_IDS.joinableCampaign)),
+    );
     router.dispose();
   });
 
@@ -544,7 +594,7 @@ describe('appRoutes', () => {
     const { router } = renderRoutes('/vue-joueurs');
 
     expect(
-      await screen.findByText(/Ouvrez la vue depuis l’écran du maître du jeu/),
+      await screen.findByText(/Ouvrez la vue depuis l\'écran du maître du jeu/),
     ).toBeInTheDocument();
     router.dispose();
   });

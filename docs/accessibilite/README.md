@@ -10,22 +10,24 @@ Ce dossier rassemble les vérifications d'accessibilité de Lanterne : ce qui es
 
 Elles sont lancées par `pnpm test`, donc à chaque pull request par la CI : une régression fait échouer la PR.
 
-| Vérification                                                                                                                                                                    | Où                                                            | Résultat |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | -------- |
-| axe sans erreur sur **chaque route**, dont la vue joueurs avec sa carte chargée, repères compris, dans les deux palettes                                                        | `apps/web/src/tests/accessibility.test.tsx`                   | ✅       |
-| axe sans erreur sur **chaque composant** (bouton, champ, pion), dans chaque variante et chaque état, dans les deux palettes                                                     | `Button.test.tsx`, `TextField.test.tsx`, `Token.test.tsx`     | ✅       |
-| Ordre de tabulation égal à l'ordre de la page, dans les deux sens, sans piège au clavier (WCAG 2.4.3 et 2.1.2)                                                                  | `accessibility.test.tsx`                                      | ✅       |
-| Aucun `tabindex` positif, qui imposerait un ordre différent de celui de la page                                                                                                 | `accessibility.test.tsx`                                      | ✅       |
-| Focus visible : anneau de la charte (espace de 2 px en `bg/app`, puis anneau de 3 px en `focus/ring`) sur tout élément focalisé (WCAG 2.4.7)                                    | `themeTokens.test.ts`                                         | ✅       |
-| L'anneau n'est retiré que d'un élément focalisé par le code puis cliqué à la souris (titre après une navigation)                                                                | `themeTokens.test.ts`                                         | ✅       |
-| Aucun élément collant ou fixe qui pourrait cacher l'élément focalisé (WCAG 2.4.11)                                                                                              | `themeTokens.test.ts`                                         | ✅       |
-| Les 104 ratios de contraste de la charte, recalculés depuis les variables CSS, dans les deux palettes ; l'anneau de focus à au moins 3:1 sur chaque fond (WCAG 1.4.3 et 1.4.11) | `themeTokens.test.ts`                                         | ✅       |
-| Tailles de texte en `rem`, pour que le zoom du texte fonctionne (WCAG 1.4.4)                                                                                                    | `themeTokens.test.ts`                                         | ✅       |
-| Cibles d'au moins 44 px pour les boutons, les champs et les pions (WCAG 2.5.8, règle de la charte)                                                                              | `themeTokens.test.ts`                                         | ✅       |
-| Durée d'animation nulle avec `prefers-reduced-motion`                                                                                                                           | `themeTokens.test.ts`                                         | ✅       |
-| Titre d'onglet par page (WCAG 2.4.2), focus sur le titre après une navigation, lien d'évitement (WCAG 2.4.1)                                                                    | `routes.test.tsx`, `documentTitle.test.tsx`                   | ✅       |
-| Camp d'un pion lu à la forme, pas à la seule couleur ; erreur d'un champ portée par une icône et un texte (WCAG 1.4.1)                                                          | `Token.test.tsx`, `TextField.test.tsx`, `themeTokens.test.ts` | ✅       |
-| Nom accessible obligatoire pour un bouton icône seule ; aucun PV pour une créature (projection par spectateur)                                                                  | `Button.test.tsx`, `Token.test.tsx` (vérifié par le typage)   | ✅       |
+| Vérification                                                                                                                                                                                  | Où                                                                                            | Résultat |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------- |
+| axe sans erreur sur **chaque route**, dont la vue joueurs avec sa carte chargée, repères compris, dans les deux palettes                                                                      | `apps/web/src/tests/accessibility.test.tsx`                                                   | ✅       |
+| axe sans erreur sur **chaque composant** (bouton, champ, pion), dans chaque variante et chaque état, dans les deux palettes                                                                   | `Button.test.tsx`, `TextField.test.tsx`, `Token.test.tsx`                                     | ✅       |
+| Ordre de tabulation égal à l'ordre de la page, dans les deux sens, sans piège au clavier (WCAG 2.4.3 et 2.1.2)                                                                                | `accessibility.test.tsx`                                                                      | ✅       |
+| Aucun `tabindex` positif, qui imposerait un ordre différent de celui de la page                                                                                                               | `accessibility.test.tsx`                                                                      | ✅       |
+| Focus visible : anneau de la charte (espace de 2 px en `bg/app`, puis anneau de 3 px en `focus/ring`) sur tout élément focalisé (WCAG 2.4.7)                                                  | `themeTokens.test.ts`                                                                         | ✅       |
+| L'anneau n'est retiré que d'un élément focalisé par le code puis cliqué à la souris (titre après une navigation)                                                                              | `themeTokens.test.ts`                                                                         | ✅       |
+| Aucun élément collant ou fixe qui pourrait cacher l'élément focalisé (WCAG 2.4.11)                                                                                                            | `themeTokens.test.ts`                                                                         | ✅       |
+| Les 104 ratios de contraste de la charte, recalculés depuis les variables CSS, dans les deux palettes ; l'anneau de focus à au moins 3:1 sur chaque fond (WCAG 1.4.3 et 1.4.11)               | `themeTokens.test.ts`                                                                         | ✅       |
+| Tailles de texte en `rem`, pour que le zoom du texte fonctionne (WCAG 1.4.4)                                                                                                                  | `themeTokens.test.ts`                                                                         | ✅       |
+| Cibles d'au moins 44 px pour les boutons, les champs et les pions (WCAG 2.5.8, règle de la charte)                                                                                            | `themeTokens.test.ts`                                                                         | ✅       |
+| Durée d'animation nulle avec `prefers-reduced-motion`                                                                                                                                         | `themeTokens.test.ts`                                                                         | ✅       |
+| Titre d'onglet par page (WCAG 2.4.2), focus sur le titre après une navigation, lien d'évitement (WCAG 2.4.1)                                                                                  | `routes.test.tsx`, `documentTitle.test.tsx`                                                   | ✅       |
+| Camp d'un pion lu à la forme, pas à la seule couleur ; erreur d'un champ portée par une icône et un texte (WCAG 1.4.1)                                                                        | `Token.test.tsx`, `TextField.test.tsx`, `themeTokens.test.ts`                                 | ✅       |
+| Nom accessible obligatoire pour un bouton icône seule ; aucun PV pour une créature (projection par spectateur)                                                                                | `Button.test.tsx`, `Token.test.tsx` (vérifié par le typage)                                   | ✅       |
+| Focus sur le premier champ en erreur après un envoi, sinon sur le message du formulaire (WCAG 3.3.1)                                                                                          | `LoginView.test.tsx`, `RegisterView.test.tsx`, `JoinCampaignView.test.tsx`, `routes.test.tsx` | ✅       |
+| Écran à étapes (« Rejoindre une campagne ») : focus sur le titre de l'aperçu et annonce du changement d'étape, retour au champ en annulant, parcours complet au clavier (WCAG 2.4.3 et 4.1.3) | `JoinCampaignView.test.tsx`, `routes.test.tsx`                                                | ✅       |
 
 **Ce que ces tests ne voient pas.** Ils tournent dans jsdom, qui ne calcule aucun rendu : axe y vérifie la structure, les rôles et les noms, mais **pas les contrastes affichés**, ni la mise en page au zoom. Les contrastes sont vérifiés à partir des variables de la charte, ce qui suffit tant que chaque couleur vient d'une variable (règle vérifiée aussi par le test). Le reste se vérifie à la main (section 2).
 
@@ -59,8 +61,8 @@ Parcours court : **connexion, puis liste des campagnes**. NVDA avec Firefox sous
 4. Aller sur « Mes campagnes » par la navigation : le nouveau titre est annoncé, puis le statut « N campagnes chargées ».
 5. Parcourir la liste avec les touches de navigation du lecteur (titres, listes) : chaque campagne est lue avec son nom, son rôle et son nombre de joueurs.
 6. Ouvrir la vue joueurs depuis le MJ : la carte annonce sa taille et son brouillard, puis la liste donne les noms et coordonnées des pions.
-
-> L'écran de connexion n'a pas encore de formulaire (#16) : le parcours sera à refaire avec les champs, l'envoi et les erreurs.
+7. Se déconnecter, puis envoyer le formulaire de connexion vide : le focus va sur le premier champ, dont le message d'erreur est lu.
+8. Ouvrir `/rejoindre#B4STN-M4R3S` (données simulées) : le champ « Code d'invitation » est pré-rempli, avec son format. Activer « Vérifier » : le nom de la campagne est annoncé comme titre, puis « Code vérifié : vérifie la campagne avant de la rejoindre. ». Activer « Annuler » : le focus revient sur le champ et le retour est annoncé. Saisir un code faux, comme `ABCDI-23456` : le message d'erreur, avec le format attendu, est lu sur le champ.
 
 ### 2.4 Résultats
 
@@ -90,16 +92,18 @@ Parcours court : **connexion, puis liste des campagnes**. NVDA avec Firefox sous
 | 2.4.11  | Focus non masqué                  | Aucun élément collant ni fixe.                                                                                      |
 | 2.5.8   | Taille de la cible                | 44 px au moins.                                                                                                     |
 | 3.3.1   | Identification des erreurs        | Erreur reliée au champ, `aria-invalid`.                                                                             |
-| 3.3.2   | Étiquettes ou instructions        | Libellé toujours visible, jamais de placeholder.                                                                    |
+| 3.3.2   | Étiquettes ou instructions        | Libellé toujours visible, jamais de placeholder ; format du code d'invitation donné sous le champ.                  |
+| 3.3.3   | Suggestion après une erreur       | Le message d'un code d'invitation mal formé donne le format attendu et un exemple.                                  |
 | 4.1.2   | Nom, rôle et valeur               | Noms accessibles des boutons et des pions, `aria-pressed`, `aria-busy`.                                             |
+| 4.1.3   | Messages d'état                   | Région `role="status"` toujours présente : chargements, nombre de campagnes, changement d'étape.                    |
 
 Les animations de dés désactivables, exigées par le sujet, reposent sur `prefers-reduced-motion` (durée d'animation nulle).
 
 ## 4. Limites connues
 
 - **Les vérifications manuelles** (section 2) ne sont pas encore faites.
-- **Les écrans n'ont presque pas de contenu** : connexion, inscription et vue MJ n'affichent que leur titre. La vue joueurs comporte l'ordre des tours et une carte en lecture seule ; les tests manuels restent à faire.
-- **Le focus après un envoi en erreur** n'est pas encore géré : c'est à chaque écran de formulaire de le placer sur le premier champ en erreur (#16).
+- **La vue MJ n'a presque pas de contenu** : son titre et le bouton qui ouvre la vue joueurs. La vue joueurs comporte l'ordre des tours et une carte en lecture seule ; les tests manuels restent à faire.
+- **Après avoir rejoint une campagne**, un joueur arrive sur la vue MJ, seule page de campagne écrite pour l'instant (voir [architecture-web.md](../technique/architecture-web.md#les-fragments-dadresse)).
 - **Le fond raster de la carte** n'est pas rendu dans cette vue ; si des images de fond sont ajoutées, vérifier manuellement le contraste des pions sur ces images.
 - **À l'ouverture de la vue joueurs** dans une nouvelle fenêtre, la palette du MJ peut s'afficher un instant avant la palette « table de jeu » (#18).
 - **L'état désactivé** des boutons n'est pas défini par la charte (opacité réduite, voir [composants.md](../technique/composants.md#limites-connues)).

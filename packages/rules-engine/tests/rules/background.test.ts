@@ -34,7 +34,7 @@ const acolyte = {
     passive: [],
     automation: 'manual',
   },
-  description: ['Vous avez consacré votre vie au service d’un temple.'],
+  description: ["Vous avez consacré votre vie au service d'un temple."],
 } satisfies Background;
 
 it('represents a background with proficiencies, choices, equipment, and a feature', () => {
