@@ -1,9 +1,7 @@
 .page {
-  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-6);
-  padding: var(--space-5) var(--space-4);
 }
 
 .title {
@@ -29,11 +27,10 @@
   justify-content: space-between;
   gap: var(--space-3);
   margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--state-danger);
-  border-left-width: var(--space-1);
-  border-radius: var(--radius-medium);
-  background: var(--bg-surface);
+}
+
+.loadMoreAlert {
+  margin-top: var(--space-4);
 }
 
 .alertMessage {
@@ -71,10 +68,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-medium);
-  background: var(--bg-surface);
 }
 
 .card {
@@ -137,18 +130,12 @@
 }
 
 .meta,
-.detail,
-.panelText {
+.detail {
   margin: 0;
 }
 
-.meta,
-.panelText {
+.meta {
   color: var(--text-muted);
-}
-
-.panelText {
-  font-size: var(--font-size-label);
 }
 
 .cardActions {
@@ -192,9 +179,6 @@
 }
 
 .panelForm {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
   margin-top: var(--space-1);
 }
 
@@ -215,6 +199,5 @@
     grid-template-columns: minmax(0, 1fr) 22rem;
     align-items: start;
     gap: var(--space-5);
-    padding: var(--space-6);
   }
 }

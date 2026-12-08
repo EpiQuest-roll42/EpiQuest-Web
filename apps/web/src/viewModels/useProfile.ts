@@ -1,18 +1,11 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRepositories } from '../app/repositoriesContext';
 import { useRouteStatus } from '../app/routeStatusHooks';
 import type { CurrentUser, UpdateUserInput } from '../models/api/schema';
-import {
-  fieldErrorsFrom,
-  formErrorFrom,
-  hasFieldError,
-  noFieldErrors,
-  useFocusRequest,
-  type FieldErrors,
-  type FocusRequest,
-} from './formErrors';
+import type { FocusRequest } from './formErrors';
 import { campaignListQueryKey } from './useCampaignList';
+import { useFormMutation } from './useFormMutation';
 import { currentUserQueryKey, useSession } from './useSession';
 import { checkUsername } from './usernameRules';
 
@@ -24,9 +17,9 @@ export const PROFILE_SAVE_FAILED_MESSAGE = 'Enregistrement impossible pour le mo
 const PROFILE_FIELDS = ['username'] as const satisfies readonly (keyof UpdateUserInput)[];
 
 type ProfileField = (typeof PROFILE_FIELDS)[number];
+type UsernameInput = Record<ProfileField, string>;
 export type ProfileFocusRequest = FocusRequest<ProfileField>;
 
-const NO_FIELD_ERRORS = noFieldErrors(PROFILE_FIELDS);
 const PROFILE_ERROR_MESSAGES = { fallback: PROFILE_SAVE_FAILED_MESSAGE };
 
 export interface ProfileScreenState {
@@ -37,7 +30,11 @@ export interface ProfileScreenState {
   formError: string | null;
   isSaving: boolean;
   focusRequest: ProfileFocusRequest | null;
-  save: () => void;
+  saveUsername: () => void;
+}
+
+function checkFields(input: UsernameInput) {
+  return { username: checkUsername(input.username) };
 }
 
 export function useProfile(): ProfileScreenState {
@@ -46,18 +43,20 @@ export function useProfile(): ProfileScreenState {
   const { user } = useSession();
 
   const [draft, setDraft] = useState<string | null>(null);
-  const [checkErrors, setCheckErrors] = useState<FieldErrors<ProfileField>>(NO_FIELD_ERRORS);
   const [statusMessage, setStatusMessage] = useState('');
   useRouteStatus(statusMessage);
 
-  const saveMutation = useMutation({
-    mutationFn: (input: UpdateUserInput) => users.updateCurrentUser(input),
+  const form = useFormMutation({
+    fields: PROFILE_FIELDS,
+    check: checkFields,
+    send: (input: UsernameInput) => users.updateCurrentUser(input),
     onSuccess: (updatedUser, input) => {
       queryClient.setQueryData(currentUserQueryKey, updatedUser);
       void queryClient.invalidateQueries({ queryKey: campaignListQueryKey });
       setDraft((current) => (current?.trim() === input.username ? null : current));
       setStatusMessage(USERNAME_SAVED_MESSAGE);
     },
+    messages: PROFILE_ERROR_MESSAGES,
   });
 
   const username = draft ?? user?.username ?? '';
@@ -67,38 +66,29 @@ export function useProfile(): ProfileScreenState {
     setStatusMessage('');
   }
 
-  function save() {
-    if (saveMutation.isPending || user === null) {
+  function saveUsername() {
+    if (form.isPending || user === null) {
       return;
     }
     const trimmed = username.trim();
-    const errors = { username: checkUsername(trimmed) };
-    setCheckErrors(errors);
-    if (hasFieldError(errors)) {
-      saveMutation.reset();
-      return;
-    }
     if (trimmed === user.username) {
-      saveMutation.reset();
+      form.reset();
       setDraft(null);
       setStatusMessage(USERNAME_UNCHANGED_MESSAGE);
       return;
     }
     setStatusMessage('');
-    saveMutation.mutate({ username: trimmed });
+    form.submit({ username: trimmed });
   }
-
-  const apiFieldErrors = fieldErrorsFrom(saveMutation.error, PROFILE_FIELDS);
-  const focusRequest = useFocusRequest(checkErrors, saveMutation.error, PROFILE_FIELDS);
 
   return {
     user,
     username,
     setUsername,
-    usernameError: checkErrors.username ?? apiFieldErrors.username,
-    formError: formErrorFrom(saveMutation.error, PROFILE_FIELDS, PROFILE_ERROR_MESSAGES),
-    isSaving: saveMutation.isPending,
-    focusRequest,
-    save,
+    usernameError: form.fieldErrors.username,
+    formError: form.formError,
+    isSaving: form.isPending,
+    focusRequest: form.focusRequest,
+    saveUsername,
   };
 }

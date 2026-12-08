@@ -1,18 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { useEffect, type PropsWithChildren } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { act, waitFor } from '@testing-library/react';
+import type { InitialEntry } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { RepositoriesProvider } from '../app/RepositoriesProvider';
-import type { CurrentUser, Problem, RegisterInput } from '../models/api/schema';
-import { ApiError } from '../models/repositories/ApiError';
+import type { CurrentUser, RegisterInput } from '../models/api/schema';
 import type { AuthRepository } from '../models/repositories/AuthRepository';
-import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
-import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
-import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
-import type { Repositories } from '../models/repositories/Repositories';
-import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import {
   USERNAME_FORMAT_MESSAGE,
   PASSWORDS_DIFFER_MESSAGE,
@@ -22,6 +12,8 @@ import {
   type RegisterScreenState,
 } from '../viewModels/useRegister';
 import { currentUserQueryKey } from '../viewModels/useSession';
+import { apiError, signedOutAccount } from './fixtures';
+import { renderViewModel } from './renderViewModel';
 
 const user: CurrentUser = {
   id: '00000000-0000-4000-8000-000000000002',
@@ -40,74 +32,15 @@ type RegisterForm = RegisterInput & { confirmPassword: string };
 
 const VALID_FORM: RegisterForm = { ...VALID_INPUT, confirmPassword: VALID_INPUT.password };
 
-function problem(status: number, errors?: Problem['errors']): Problem {
-  return { type: '/problems/test', title: 'Test', status, ...(errors ? { errors } : {}) };
-}
-
-function createAccount(
-  register: AuthRepository['register'],
-): Pick<Repositories, 'auth' | 'session'> {
-  let currentUser: CurrentUser | null = null;
-  return {
-    session: { getCurrentUser: async () => currentUser },
-    auth: {
-      register: async (input) => {
-        const created = await register(input);
-        currentUser = created;
-        return created;
-      },
-      login: async () => {
-        throw new Error('login is not used by the register ViewModel.');
-      },
-      logout: async () => {
-        throw new Error('logout is not used by the register ViewModel.');
-      },
-    },
-  };
-}
-
 function renderRegister(
   register: AuthRepository['register'],
-  { initialEntry = { pathname: '/inscription' } as { pathname: string; state?: unknown } } = {},
+  { initialEntry = '/inscription' as InitialEntry } = {},
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-  const repositories = {
-    campaigns: createMockCampaignRepository(),
-    displaySessions: createMockDisplaySessionRepository(),
-    playerRolls: createMockPlayerRollRepository(),
-    playerScenes: createMockPlayerSceneRepository(),
-    users: createMockUserRepository(),
-    ...createAccount(register),
-  };
-  const visited: string[] = [];
-
-  function LocationProbe() {
-    const location = useLocation();
-    useEffect(() => {
-      visited.push(`${location.pathname}${location.hash}`);
-    }, [location]);
-    return null;
-  }
-
-  function Wrapper({ children }: PropsWithChildren) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        <RepositoriesProvider repositories={repositories}>
-          <MemoryRouter initialEntries={[initialEntry]}>
-            <LocationProbe />
-            <Routes>
-              <Route path="/inscription" element={children} />
-              <Route path="*" element={null} />
-            </Routes>
-          </MemoryRouter>
-        </RepositoriesProvider>
-      </QueryClientProvider>
-    );
-  }
-
-  const rendered = renderHook(() => useRegister(), { wrapper: Wrapper });
-  return { ...rendered, invalidate, currentPath: () => visited.at(-1) };
+  return renderViewModel(() => useRegister(), {
+    repositories: signedOutAccount({ register }),
+    path: '/inscription',
+    initialEntry,
+  });
 }
 
 function fillIn(result: { current: RegisterScreenState }, input: Partial<RegisterForm>) {
@@ -304,7 +237,7 @@ describe('useRegister', () => {
 
   it('shows a 400 under the field it names', async () => {
     const register = vi.fn<AuthRepository['register']>(async () => {
-      throw new ApiError(problem(400, [{ field: 'email', code: 'invalid_format' }]));
+      throw apiError(400, [{ field: 'email', code: 'invalid_format' }]);
     });
     const { result } = renderRegister(register);
     fillIn(result, VALID_FORM);
@@ -321,7 +254,7 @@ describe('useRegister', () => {
     ['email', 'Cette adresse e-mail est déjà utilisée.'],
   ] as const)('shows a 409 already_taken under the %s field', async (field, message) => {
     const register = vi.fn<AuthRepository['register']>(async () => {
-      throw new ApiError(problem(409, [{ field, code: 'already_taken' }]));
+      throw apiError(409, [{ field, code: 'already_taken' }]);
     });
     const { result } = renderRegister(register);
     fillIn(result, VALID_FORM);
@@ -335,12 +268,10 @@ describe('useRegister', () => {
 
   it('puts the focus on the pseudo when the pseudo and the address are both taken', async () => {
     const register = vi.fn<AuthRepository['register']>(async () => {
-      throw new ApiError(
-        problem(409, [
-          { field: 'email', code: 'already_taken' },
-          { field: 'username', code: 'already_taken' },
-        ]),
-      );
+      throw apiError(409, [
+        { field: 'email', code: 'already_taken' },
+        { field: 'username', code: 'already_taken' },
+      ]);
     });
     const { result } = renderRegister(register);
     fillIn(result, VALID_FORM);
@@ -352,7 +283,7 @@ describe('useRegister', () => {
 
   it('asks to wait after a 429, with the focus on the form message', async () => {
     const register = vi.fn<AuthRepository['register']>(async () => {
-      throw new ApiError(problem(429));
+      throw apiError(429);
     });
     const { result } = renderRegister(register);
     fillIn(result, VALID_FORM);
@@ -377,7 +308,7 @@ describe('useRegister', () => {
 
   it('removes the previous API error when a new check fails', async () => {
     const register = vi.fn<AuthRepository['register']>(async () => {
-      throw new ApiError(problem(429));
+      throw apiError(429);
     });
     const { result } = renderRegister(register);
     fillIn(result, VALID_FORM);

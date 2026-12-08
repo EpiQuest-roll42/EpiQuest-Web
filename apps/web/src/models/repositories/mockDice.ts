@@ -9,7 +9,8 @@ import type {
   RollVisibility,
   UserPublic,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import type { ApiError } from './ApiError';
+import { mockApiError } from './mockApi';
 import { MOCK_USER } from './mockUserState';
 
 const MOCK_ROLLER: UserPublic = {
@@ -35,22 +36,15 @@ function createRollError(
   position?: number,
   length?: number,
 ): ApiError {
-  return new ApiError({
-    type: '/problems/validation-error',
-    title: 'Bad Request',
-    status: 400,
-    detail,
-    instance: '/dice/roll',
-    errors: [
-      {
-        field: 'expression',
-        code,
-        ...(params === undefined ? {} : { params }),
-        ...(position === undefined ? {} : { position }),
-        ...(length === undefined ? {} : { length }),
-      },
-    ],
-  });
+  return mockApiError(400, detail, '/dice/roll', [
+    {
+      field: 'expression',
+      code,
+      ...(params === undefined ? {} : { params }),
+      ...(position === undefined ? {} : { position }),
+      ...(length === undefined ? {} : { length }),
+    },
+  ]);
 }
 
 export function createMockRollResult(

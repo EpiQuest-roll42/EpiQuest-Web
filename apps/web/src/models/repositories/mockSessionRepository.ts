@@ -6,6 +6,7 @@ import {
   MOCK_USER,
   type MockUserState,
 } from './mockUserState';
+import { clone } from './mockApi';
 
 export function createMockSessionRepository(
   currentUser: CurrentUser | null = MOCK_USER,
@@ -16,7 +17,7 @@ export function createMockSessionRepository(
   return {
     async getCurrentUser(): Promise<CurrentUser | null> {
       const user = getCurrentMockUser(state)?.user;
-      return user === undefined ? null : structuredClone(user);
+      return user === undefined ? null : clone(user);
     },
   };
 }

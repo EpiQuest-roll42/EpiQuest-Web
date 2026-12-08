@@ -1,26 +1,14 @@
 .page {
-  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
   width: 100%;
   max-width: calc(40rem + 2 * var(--space-4));
   margin: 0 auto;
-  padding: var(--space-5) var(--space-4);
 }
 
 .title {
   margin: 0;
-}
-
-.card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-medium);
-  background: var(--bg-surface);
 }
 
 .cardHeader {
@@ -45,62 +33,11 @@
   margin: 0;
 }
 
-.details {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-}
-
-.detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-}
-
-.term {
-  font-weight: 600;
-}
-
-.term::after {
-  content: ' :';
-}
-
-.value {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.note {
-  margin: 0;
-  font-size: var(--font-size-label);
-  color: var(--text-muted);
-}
-
-.alert {
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--state-danger);
-  border-left-width: var(--space-1);
-  border-radius: var(--radius-medium);
-  color: var(--text-primary);
-  background: var(--bg-app);
-}
-
-.form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
 .action {
   width: 100%;
 }
 
 @media (min-width: 64rem) {
-  .page {
-    padding: var(--space-6);
-  }
-
   .action {
     justify-self: start;
     width: auto;

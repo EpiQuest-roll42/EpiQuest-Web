@@ -2,6 +2,7 @@ import type { RollResult } from '../api/schema';
 import { PLAYER_DISPLAY_ROLL_LIMIT, type PlayerRollRepository } from './PlayerRollRepository';
 import { createMockRollResult } from './mockDice';
 import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from './mockDemoData';
+import { clone } from './mockApi';
 
 const DEMO_PUBLIC_ROLLS: RollResult[] = [
   {
@@ -59,7 +60,7 @@ const DEMO_PUBLIC_ROLLS: RollResult[] = [
 export function createMockPlayerRollRepository(): PlayerRollRepository {
   return {
     async listLatestPublicRolls(campaignId) {
-      return structuredClone(
+      return clone(
         DEMO_PUBLIC_ROLLS.filter(
           (roll) => roll.campaignId === campaignId && roll.visibility === 'public',
         ).slice(0, PLAYER_DISPLAY_ROLL_LIMIT),

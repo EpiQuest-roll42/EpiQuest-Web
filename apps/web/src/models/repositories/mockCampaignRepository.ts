@@ -5,10 +5,9 @@ import type {
   CampaignSummaryPage,
   CampaignView,
   InvitationPreview,
-  Problem,
   UserPublic,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import { clone, mockApiError, paginate } from './mockApi';
 import type { CampaignRepository } from './CampaignRepository';
 import {
   MOCK_DEMO_CAMPAIGN_NAMES,
@@ -183,24 +182,6 @@ function delay(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
 }
 
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-  errors?: Problem['errors'],
-): Problem {
-  return {
-    type,
-    title,
-    status,
-    detail,
-    instance,
-    ...(errors === undefined ? {} : { errors }),
-  };
-}
-
 function toSummary(campaign: CampaignView): CampaignSummary {
   return {
     id: campaign.id,
@@ -215,26 +196,15 @@ function toSummary(campaign: CampaignView): CampaignSummary {
   };
 }
 
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
 export function createMockCampaignRepository(): CampaignRepository {
   const campaigns = new Map(initialCampaigns.map((campaign) => [campaign.id, clone(campaign)]));
   let nextCampaignId = 13;
 
   function findInvitedCampaign(code: string, instance: string): CampaignView {
     if (!INVITATION_CODE_INPUT_PATTERN.test(code)) {
-      throw new ApiError(
-        createProblem(
-          400,
-          '/problems/validation-error',
-          'Bad Request',
-          'The invitation code is invalid.',
-          instance,
-          [{ field: 'code', code: 'invalid_format' }],
-        ),
-      );
+      throw mockApiError(400, 'The invitation code is invalid.', instance, [
+        { field: 'code', code: 'invalid_format' },
+      ]);
     }
 
     const normalizedCode = code.toUpperCase();
@@ -247,15 +217,7 @@ export function createMockCampaignRepository(): CampaignRepository {
           )
         : (campaigns.get(joinable.id) ?? joinable);
     if (campaign === undefined) {
-      throw new ApiError(
-        createProblem(
-          404,
-          '/problems/not-found',
-          'Not Found',
-          'The invitation code is unknown or has been renewed.',
-          instance,
-        ),
-      );
+      throw mockApiError(404, 'The invitation code is unknown or has been renewed.', instance);
     }
     return campaign;
   }
@@ -268,32 +230,7 @@ export function createMockCampaignRepository(): CampaignRepository {
         .filter((campaign) => params?.role === undefined || campaign.viewerRole === params.role)
         .map(toSummary);
 
-      const start = params?.cursor === undefined ? 0 : Number(params.cursor);
-      const limit = params?.limit ?? 20;
-      if (
-        !Number.isInteger(start) ||
-        start < 0 ||
-        !Number.isInteger(limit) ||
-        limit < 1 ||
-        limit > 100
-      ) {
-        throw new ApiError(
-          createProblem(
-            400,
-            '/problems/validation-error',
-            'Bad Request',
-            'The cursor or limit is invalid.',
-            '/campaigns',
-          ),
-        );
-      }
-
-      const items = filtered.slice(start, start + limit);
-      const nextOffset = start + items.length;
-      return clone({
-        items,
-        nextCursor: nextOffset < filtered.length ? String(nextOffset) : null,
-      });
+      return paginate(filtered, params, '/campaigns');
     },
 
     async get(campaignId): Promise<CampaignView> {
@@ -301,14 +238,10 @@ export function createMockCampaignRepository(): CampaignRepository {
 
       const campaign = campaigns.get(campaignId);
       if (campaign === undefined) {
-        throw new ApiError(
-          createProblem(
-            404,
-            '/problems/not-found',
-            'Not Found',
-            'The requested campaign was not found.',
-            `/campaigns/${campaignId}`,
-          ),
+        throw mockApiError(
+          404,
+          'The requested campaign was not found.',
+          `/campaigns/${campaignId}`,
         );
       }
       return clone(campaign);
@@ -355,15 +288,11 @@ export function createMockCampaignRepository(): CampaignRepository {
 
       const campaign = findInvitedCampaign(input.code, '/campaigns/join');
       if (campaign.viewerRole === 'gm' || campaigns.has(campaign.id)) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The user is already a member of this campaign.',
-            '/campaigns/join',
-            [{ field: 'code', code: 'already_member' }],
-          ),
+        throw mockApiError(
+          409,
+          'The user is already a member of this campaign.',
+          '/campaigns/join',
+          [{ field: 'code', code: 'already_member' }],
         );
       }
 

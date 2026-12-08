@@ -18,7 +18,6 @@ import type {
   LevelUpInput,
   LevelUpOptions,
   ParameterEffectId,
-  Problem,
   RestInput,
   RollResult,
   RuleRef,
@@ -29,7 +28,8 @@ import type {
   UserPublic,
   AbilityCode,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import type { ApiError } from './ApiError';
+import { clone, mockApiError, paginate } from './mockApi';
 import type { CharacterRepository } from './CharacterRepository';
 import { createMockRollResult } from './mockDice';
 import {
@@ -118,32 +118,10 @@ function createState(): MockCharacterState {
   };
 }
 
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-  errors?: Problem['errors'],
-): Problem {
-  return {
-    type,
-    title,
-    status,
-    detail,
-    instance,
-    ...(errors === undefined ? {} : { errors }),
-  };
-}
-
 function createId(state: MockCharacterState): string {
   const id = `00000000-0000-4000-8000-${String(state.nextId).padStart(12, '0')}`;
   state.nextId += 1;
   return id;
-}
-
-function clone<T>(value: T): T {
-  return structuredClone(value);
 }
 
 function abilityScores(values: Record<keyof typeof DEFAULT_ABILITY_SCORES, number>): AbilityScores {
@@ -198,15 +176,7 @@ function createDraftCharacter(id: string, name: string): CharacterOwnerView {
 }
 
 function notFound(characterId: string, instance = `/characters/${characterId}`): ApiError {
-  return new ApiError(
-    createProblem(
-      404,
-      '/problems/not-found',
-      'Not Found',
-      'The requested character was not found.',
-      instance,
-    ),
-  );
+  return mockApiError(404, 'The requested character was not found.', instance);
 }
 
 function getCharacter(state: MockCharacterState, characterId: string): CharacterOwnerView {
@@ -344,14 +314,10 @@ export function createMockCharacterRepository(): CharacterRepository {
   function getActiveSheet(characterId: string, instance: string): ActiveCharacter {
     const character = getSheet(characterId);
     if (!isActiveCharacter(character)) {
-      throw new ApiError(
-        createProblem(
-          409,
-          '/problems/conflict',
-          'Conflict',
-          'The character must be finalized before performing this action.',
-          instance,
-        ),
+      throw mockApiError(
+        409,
+        'The character must be finalized before performing this action.',
+        instance,
       );
     }
     return character;
@@ -369,32 +335,7 @@ export function createMockCharacterRepository(): CharacterRepository {
       const characters = [...state.characters.values()].filter(
         (character) => params?.status === undefined || character.status === params.status,
       );
-      const start = params?.cursor === undefined ? 0 : Number(params.cursor);
-      const limit = params?.limit ?? 20;
-      if (
-        !Number.isInteger(start) ||
-        start < 0 ||
-        !Number.isInteger(limit) ||
-        limit < 1 ||
-        limit > 100
-      ) {
-        throw new ApiError(
-          createProblem(
-            400,
-            '/problems/validation-error',
-            'Bad Request',
-            'The cursor or limit is invalid.',
-            '/characters',
-          ),
-        );
-      }
-
-      const items = characters.slice(start, start + limit).map(toSummary);
-      const nextOffset = start + items.length;
-      return clone({
-        items,
-        nextCursor: nextOffset < characters.length ? String(nextOffset) : null,
-      });
+      return paginate(characters.map(toSummary), params, '/characters');
     },
 
     async create(input) {
@@ -454,14 +395,10 @@ export function createMockCharacterRepository(): CharacterRepository {
     async getCreationOptions(characterId, step): Promise<CreationOptions> {
       const character = getSheet(characterId);
       if (character.status !== 'draft') {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'Creation options are only available for draft characters.',
-            `/characters/${characterId}/creation/options`,
-          ),
+        throw mockApiError(
+          409,
+          'Creation options are only available for draft characters.',
+          `/characters/${characterId}/creation/options`,
         );
       }
       return clone(createCreationOptions(step, state.rolledAbilityScores.get(characterId)));
@@ -470,14 +407,10 @@ export function createMockCharacterRepository(): CharacterRepository {
     async updateCreation(characterId, input: UpdateCreationInput) {
       const character = getSheet(characterId);
       if (character.status !== 'draft' || character.creation === undefined) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'Only draft characters can be updated during creation.',
-            `/characters/${characterId}/creation`,
-          ),
+        throw mockApiError(
+          409,
+          'Only draft characters can be updated during creation.',
+          `/characters/${characterId}/creation`,
         );
       }
       if (input.abilityMethod !== undefined) {
@@ -499,14 +432,10 @@ export function createMockCharacterRepository(): CharacterRepository {
     async finalizeCreation(characterId) {
       const character = getSheet(characterId);
       if (character.status !== 'draft') {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The character has already been finalized.',
-            `/characters/${characterId}/creation/finalize`,
-          ),
+        throw mockApiError(
+          409,
+          'The character has already been finalized.',
+          `/characters/${characterId}/creation/finalize`,
         );
       }
       const completedCharacter = completeCreation(character);
@@ -517,14 +446,10 @@ export function createMockCharacterRepository(): CharacterRepository {
     async rollAbilityScores(characterId): Promise<AbilityRolls> {
       const character = getSheet(characterId);
       if (character.status !== 'draft') {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'Ability scores can only be rolled during character creation.',
-            `/characters/${characterId}/creation/abilities/roll`,
-          ),
+        throw mockApiError(
+          409,
+          'Ability scores can only be rolled during character creation.',
+          `/characters/${characterId}/creation/abilities/roll`,
         );
       }
       const rolls = Array.from({ length: 6 }, (_, index) =>
@@ -596,16 +521,9 @@ export function createMockCharacterRepository(): CharacterRepository {
       } else {
         const hitDiceToSpend = input.hitDiceToSpend ?? 0;
         if (hitDiceToSpend < 0 || hitDiceToSpend > character.hitDice!.remaining) {
-          throw new ApiError(
-            createProblem(
-              400,
-              '/problems/validation-error',
-              'Bad Request',
-              'The number of hit dice to spend is invalid.',
-              instance,
-              [{ field: 'hitDiceToSpend', code: 'out_of_range' }],
-            ),
-          );
+          throw mockApiError(400, 'The number of hit dice to spend is invalid.', instance, [
+            { field: 'hitDiceToSpend', code: 'out_of_range' },
+          ]);
         }
         character.hitDice!.remaining -= hitDiceToSpend;
         character.hitPoints.current = Math.min(
@@ -624,15 +542,11 @@ export function createMockCharacterRepository(): CharacterRepository {
           input.hitDiceRemaining < 0 ||
           input.hitDiceRemaining > (character.hitDice?.total ?? 0)
         ) {
-          throw new ApiError(
-            createProblem(
-              400,
-              '/problems/validation-error',
-              'Bad Request',
-              'The remaining hit dice count is invalid.',
-              `/characters/${characterId}/resources`,
-              [{ field: 'hitDiceRemaining', code: 'out_of_range' }],
-            ),
+          throw mockApiError(
+            400,
+            'The remaining hit dice count is invalid.',
+            `/characters/${characterId}/resources`,
+            [{ field: 'hitDiceRemaining', code: 'out_of_range' }],
           );
         }
         if (character.hitDice !== null) {
@@ -641,28 +555,20 @@ export function createMockCharacterRepository(): CharacterRepository {
       }
       if (input.spellSlotsUsed !== undefined) {
         if (character.spellcasting === null) {
-          throw new ApiError(
-            createProblem(
-              409,
-              '/problems/conflict',
-              'Conflict',
-              'The character does not have spell slots.',
-              `/characters/${characterId}/resources`,
-            ),
+          throw mockApiError(
+            409,
+            'The character does not have spell slots.',
+            `/characters/${characterId}/resources`,
           );
         }
         for (const usage of input.spellSlotsUsed) {
           const slot = character.spellcasting.slots.find((item) => item.level === usage.level);
           if (slot === undefined || usage.used < 0 || usage.used > slot.max) {
-            throw new ApiError(
-              createProblem(
-                400,
-                '/problems/validation-error',
-                'Bad Request',
-                'The spell slot usage is invalid.',
-                `/characters/${characterId}/resources`,
-                [{ field: 'spellSlotsUsed', code: 'out_of_range' }],
-              ),
+            throw mockApiError(
+              400,
+              'The spell slot usage is invalid.',
+              `/characters/${characterId}/resources`,
+              [{ field: 'spellSlotsUsed', code: 'out_of_range' }],
             );
           }
           slot.used = usage.used;
@@ -755,14 +661,10 @@ export function createMockCharacterRepository(): CharacterRepository {
     async getLevelUpOptions(characterId): Promise<LevelUpOptions> {
       const character = getActiveSheet(characterId, `/characters/${characterId}/level-up/options`);
       if (character.level >= 20) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The character is already at the maximum level.',
-            `/characters/${characterId}/level-up/options`,
-          ),
+        throw mockApiError(
+          409,
+          'The character is already at the maximum level.',
+          `/characters/${characterId}/level-up/options`,
         );
       }
       const toLevel = character.level + 1;
@@ -779,14 +681,10 @@ export function createMockCharacterRepository(): CharacterRepository {
     async levelUp(characterId, input: LevelUpInput) {
       const character = getActiveSheet(characterId, `/characters/${characterId}/level-up`);
       if (character.level >= 20) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The character is already at the maximum level.',
-            `/characters/${characterId}/level-up`,
-          ),
+        throw mockApiError(
+          409,
+          'The character is already at the maximum level.',
+          `/characters/${characterId}/level-up`,
         );
       }
 

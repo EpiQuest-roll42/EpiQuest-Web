@@ -1,11 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '../models/repositories/apiClient';
+import { describe, expect, it } from 'vitest';
 import { createHttpDisplaySessionRepository } from '../models/repositories/httpDisplaySessionRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import { createTestApiClient, jsonResponse, stubFetch, TEST_API_URL } from './httpFixtures';
 
 describe('display session repositories', () => {
   it('creates a display session with the mock repository', async () => {
@@ -20,57 +16,29 @@ describe('display session repositories', () => {
   });
 
   it('creates a display session for a campaign through the API', async () => {
-    let requestedInput: RequestInfo | URL | undefined;
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      requestedInput = input;
-      return new Response(
-        JSON.stringify({
-          id: '00000000-0000-4000-8000-000000000051',
-          token: 'display-token',
-          expiresAt: '2026-11-03T22:00:00Z',
-        }),
-        {
-          status: 201,
-          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
-        },
-      );
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const repository = createHttpDisplaySessionRepository(
-      createApiClient('https://api.example.test/api/v1'),
+    const fetchMock = stubFetch(
+      jsonResponse(201, {
+        id: '00000000-0000-4000-8000-000000000051',
+        token: 'display-token',
+        expiresAt: '2026-11-03T22:00:00Z',
+      }),
     );
+    const repository = createHttpDisplaySessionRepository(createTestApiClient());
 
     await expect(repository.create('00000000-0000-4000-8000-000000000011')).resolves.toMatchObject({
       token: 'display-token',
     });
     expect(fetchMock).toHaveBeenCalledOnce();
-    expect(requestedInput).toBeInstanceOf(Request);
-    expect(requestedInput).toMatchObject({
-      url: 'https://api.example.test/api/v1/campaigns/00000000-0000-4000-8000-000000000011/display-sessions',
+    expect(fetchMock.mock.calls[0]?.[0]).toMatchObject({
+      url: `${TEST_API_URL}/campaigns/00000000-0000-4000-8000-000000000011/display-sessions`,
       method: 'POST',
       credentials: 'include',
     });
   });
 
   it('surfaces API errors when creating a display session', async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            type: '/problems/forbidden',
-            title: 'Forbidden',
-            status: 403,
-          }),
-          {
-            status: 403,
-            headers: { 'Content-Type': 'application/problem+json' },
-          },
-        ),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    const repository = createHttpDisplaySessionRepository(
-      createApiClient('https://api.example.test/api/v1'),
-    );
+    stubFetch(jsonResponse(403, { type: '/problems/forbidden', title: 'Forbidden', status: 403 }));
+    const repository = createHttpDisplaySessionRepository(createTestApiClient());
 
     await expect(repository.create('00000000-0000-4000-8000-000000000011')).rejects.toMatchObject({
       problem: { status: 403, title: 'Forbidden' },

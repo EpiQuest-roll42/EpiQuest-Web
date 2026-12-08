@@ -1,19 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import type { PropsWithChildren } from 'react';
+import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RepositoriesProvider } from '../app/RepositoriesProvider';
-import { RouteStatusProvider } from '../app/RouteStatusProvider';
 import { useRouteStatusMessage } from '../app/routeStatusHooks';
-import type { CurrentUser, Problem, UpdateUserInput } from '../models/api/schema';
-import { ApiError } from '../models/repositories/ApiError';
-import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
-import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
-import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
-import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
+import type { CurrentUser, UpdateUserInput } from '../models/api/schema';
 import { createMockUserRepository } from '../models/repositories/mockUserRepository';
-import type { Repositories } from '../models/repositories/Repositories';
 import type { UserRepository } from '../models/repositories/UserRepository';
 import { campaignListQueryKey } from '../viewModels/useCampaignList';
 import {
@@ -25,17 +14,8 @@ import {
 } from '../viewModels/useProfile';
 import { currentUserQueryKey } from '../viewModels/useSession';
 import { USERNAME_FORMAT_MESSAGE } from '../viewModels/usernameRules';
-
-const user: CurrentUser = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'RolePlayMaster',
-  email: 'roleplaymaster@example.test',
-  createdAt: '2026-10-02T18:15:00Z',
-};
-
-function problem(status: number, errors?: Problem['errors']): Problem {
-  return { type: '/problems/test', title: 'Test', status, ...(errors ? { errors } : {}) };
-}
+import { apiError, TEST_USER as user } from './fixtures';
+import { renderViewModel } from './renderViewModel';
 
 type UpdateCurrentUser = UserRepository['updateCurrentUser'];
 
@@ -45,34 +25,18 @@ function renderProfile(
     ...input,
   }),
 ) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
   const getCurrentUser = vi.fn(async () => user);
   const update = vi.fn(updateCurrentUser);
-  const repositories: Repositories = {
-    auth: createMockAuthRepository(),
-    campaigns: createMockCampaignRepository(),
-    displaySessions: createMockDisplaySessionRepository(),
-    playerRolls: createMockPlayerRollRepository(),
-    playerScenes: createMockPlayerSceneRepository(),
-    session: { getCurrentUser },
-    users: { ...createMockUserRepository(), updateCurrentUser: update },
-  };
-
-  function Wrapper({ children }: PropsWithChildren) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        <RepositoriesProvider repositories={repositories}>
-          <RouteStatusProvider>{children}</RouteStatusProvider>
-        </RepositoriesProvider>
-      </QueryClientProvider>
-    );
-  }
-
-  const rendered = renderHook(() => ({ profile: useProfile(), status: useRouteStatusMessage() }), {
-    wrapper: Wrapper,
-  });
-  return { ...rendered, queryClient, invalidate, getCurrentUser, update };
+  const rendered = renderViewModel(
+    () => ({ profile: useProfile(), status: useRouteStatusMessage() }),
+    {
+      repositories: {
+        session: { getCurrentUser },
+        users: { ...createMockUserRepository(), updateCurrentUser: update },
+      },
+    },
+  );
+  return { ...rendered, getCurrentUser, update };
 }
 
 async function renderLoadedProfile(updateCurrentUser?: UpdateCurrentUser) {
@@ -95,7 +59,7 @@ describe('useProfile', () => {
     const { result, update } = await renderLoadedProfile();
 
     act(() => result.current.profile.setUsername('  NouveauPseudo  '));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     await waitFor(() => expect(result.current.status).toBe(USERNAME_SAVED_MESSAGE));
     expect(update).toHaveBeenCalledExactlyOnceWith({ username: 'NouveauPseudo' });
@@ -106,7 +70,7 @@ describe('useProfile', () => {
     const { result, queryClient, getCurrentUser } = await renderLoadedProfile();
 
     act(() => result.current.profile.setUsername('NouveauPseudo'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     await waitFor(() => expect(result.current.profile.user?.username).toBe('NouveauPseudo'));
     expect(queryClient.getQueryData<CurrentUser>(currentUserQueryKey)?.username).toBe(
@@ -119,7 +83,7 @@ describe('useProfile', () => {
     const { result, invalidate } = await renderLoadedProfile();
 
     act(() => result.current.profile.setUsername('NouveauPseudo'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     await waitFor(() =>
       expect(invalidate).toHaveBeenCalledWith({ queryKey: campaignListQueryKey }),
@@ -129,7 +93,7 @@ describe('useProfile', () => {
   it('clears the announcement as soon as the username is edited again', async () => {
     const { result } = await renderLoadedProfile();
     act(() => result.current.profile.setUsername('NouveauPseudo'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
     await waitFor(() => expect(result.current.status).toBe(USERNAME_SAVED_MESSAGE));
 
     act(() => result.current.profile.setUsername('AutrePseudo'));
@@ -146,7 +110,7 @@ describe('useProfile', () => {
         }),
     );
     act(() => result.current.profile.setUsername('NouveauPseudo'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
     await waitFor(() => expect(result.current.profile.isSaving).toBe(true));
 
     act(() => result.current.profile.setUsername('NouveauPseudo2'));
@@ -164,7 +128,7 @@ describe('useProfile', () => {
     const { result, update } = await renderLoadedProfile();
 
     act(() => result.current.profile.setUsername(username));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     expect(result.current.profile.usernameError).toBe(message);
     expect(result.current.profile.focusRequest).toEqual({ target: 'username' });
@@ -175,7 +139,7 @@ describe('useProfile', () => {
     const { result, update } = await renderLoadedProfile();
 
     act(() => result.current.profile.setUsername(' RolePlayMaster '));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     expect(update).not.toHaveBeenCalled();
     expect(result.current.status).toBe(USERNAME_UNCHANGED_MESSAGE);
@@ -184,11 +148,11 @@ describe('useProfile', () => {
 
   it('shows a 409 already_taken under the field and focuses it', async () => {
     const { result } = await renderLoadedProfile(async () => {
-      throw new ApiError(problem(409, [{ field: 'username', code: 'already_taken' }]));
+      throw apiError(409, [{ field: 'username', code: 'already_taken' }]);
     });
 
     act(() => result.current.profile.setUsername('CapitaineAzur'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     await waitFor(() =>
       expect(result.current.profile.usernameError).toBe('Ce pseudo est déjà utilisé.'),
@@ -201,11 +165,11 @@ describe('useProfile', () => {
 
   it('shows a 400 field error under the field', async () => {
     const { result } = await renderLoadedProfile(async () => {
-      throw new ApiError(problem(400, [{ field: 'username', code: 'invalid_format' }]));
+      throw apiError(400, [{ field: 'username', code: 'invalid_format' }]);
     });
 
     act(() => result.current.profile.setUsername('NouveauPseudo'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     await waitFor(() => expect(result.current.profile.usernameError).toBe('Valeur invalide.'));
     expect(result.current.profile.formError).toBeNull();
@@ -216,11 +180,11 @@ describe('useProfile', () => {
     [500, PROFILE_SAVE_FAILED_MESSAGE],
   ])('shows a %i in the form message, which takes the focus', async (status, message) => {
     const { result } = await renderLoadedProfile(async () => {
-      throw new ApiError(problem(status));
+      throw apiError(status);
     });
 
     act(() => result.current.profile.setUsername('NouveauPseudo'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     await waitFor(() => expect(result.current.profile.formError).toBe(message));
     expect(result.current.profile.usernameError).toBeNull();
@@ -233,7 +197,7 @@ describe('useProfile', () => {
     });
 
     act(() => result.current.profile.setUsername('NouveauPseudo'));
-    act(() => result.current.profile.save());
+    act(() => result.current.profile.saveUsername());
 
     await waitFor(() => expect(result.current.profile.formError).toBe(PROFILE_SAVE_FAILED_MESSAGE));
   });

@@ -1,8 +1,11 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { Button } from '../components/Button';
-import { TextField } from '../components/TextField';
+import { DetailList } from '../components/DetailList';
+import { Form } from '../components/Form';
+import { FormAlert } from '../components/FormAlert';
+import { useRequestedFocus } from '../components/useRequestedFocus';
 import { useProfile } from '../viewModels/useProfile';
-import { USERNAME_HELP } from '../viewModels/usernameRules';
+import { UsernameField } from './fields';
 import styles from './ProfileView.module.css';
 
 const memberSinceFormat = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' });
@@ -12,29 +15,31 @@ function initialsOf(username: string): string {
 }
 
 export function ProfileView() {
-  const { user, username, setUsername, usernameError, formError, isSaving, focusRequest, save } =
-    useProfile();
+  const {
+    user,
+    username,
+    setUsername,
+    usernameError,
+    formError,
+    isSaving,
+    focusRequest,
+    saveUsername,
+  } = useProfile();
   const usernameRef = useRef<HTMLInputElement>(null);
   const formErrorRef = useRef<HTMLParagraphElement>(null);
   const accountTitleId = useId();
   const usernameTitleId = useId();
 
-  useEffect(() => {
-    if (focusRequest === null) {
-      return;
-    }
-    const targets = { username: usernameRef, form: formErrorRef };
-    targets[focusRequest.target].current?.focus();
-  }, [focusRequest]);
+  useRequestedFocus(focusRequest, { username: usernameRef, form: formErrorRef });
 
   return (
-    <div className={styles.page}>
+    <div className={`page ${styles.page}`}>
       <h1 className={styles.title} tabIndex={-1}>
         Profil
       </h1>
 
       {user !== null && (
-        <section className={styles.card} aria-labelledby={accountTitleId}>
+        <section className="card stack" aria-labelledby={accountTitleId}>
           <div className={styles.cardHeader}>
             <span className={styles.avatar} aria-hidden="true">
               {initialsOf(user.username)}
@@ -43,64 +48,42 @@ export function ProfileView() {
               Mon compte
             </h2>
           </div>
-          <dl className={styles.details}>
-            <div className={styles.detail}>
-              <dt className={styles.term}>Pseudo</dt>
-              <dd className={styles.value}>{user.username}</dd>
-            </div>
-            <div className={styles.detail}>
-              <dt className={styles.term}>Adresse e-mail</dt>
-              <dd className={styles.value}>{user.email}</dd>
-            </div>
-            <div className={styles.detail}>
-              <dt className={styles.term}>Membre depuis</dt>
-              <dd className={styles.value}>
-                <time dateTime={user.createdAt}>
-                  {memberSinceFormat.format(new Date(user.createdAt))}
-                </time>
-              </dd>
-            </div>
-          </dl>
+          <DetailList
+            details={[
+              { term: 'Pseudo', value: user.username },
+              { term: 'Adresse e-mail', value: user.email },
+              {
+                term: 'Membre depuis',
+                value: (
+                  <time dateTime={user.createdAt}>
+                    {memberSinceFormat.format(new Date(user.createdAt))}
+                  </time>
+                ),
+              },
+            ]}
+          />
         </section>
       )}
 
-      <section className={styles.card} aria-labelledby={usernameTitleId}>
+      <section className="card stack" aria-labelledby={usernameTitleId}>
         <h2 id={usernameTitleId} className={styles.cardTitle}>
           Modifier le pseudo
         </h2>
-        <p className={styles.note}>Le pseudo est visible par les autres joueurs.</p>
+        <p className="note">Le pseudo est visible par les autres joueurs.</p>
 
-        {formError !== null && (
-          <p ref={formErrorRef} className={styles.alert} role="alert" tabIndex={-1}>
-            {formError}
-          </p>
-        )}
+        <FormAlert ref={formErrorRef} message={formError} />
 
-        <form
-          className={styles.form}
-          noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            save();
-          }}
-        >
-          <TextField
+        <Form className="stack" onSubmit={saveUsername}>
+          <UsernameField
             ref={usernameRef}
-            label="Pseudo"
-            name="username"
-            required
             value={username}
             onChange={setUsername}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            help={USERNAME_HELP}
             error={usernameError}
           />
           <Button type="submit" className={styles.action} isLoading={isSaving}>
             Enregistrer
           </Button>
-        </form>
+        </Form>
       </section>
     </div>
   );

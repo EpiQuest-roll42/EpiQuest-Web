@@ -1,67 +1,37 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { InitialEntry } from 'react-router';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
 import {
   MOCK_DEMO_CAMPAIGN_NAMES,
   MOCK_DEMO_IDS,
   MOCK_DEMO_JOINABLE_INVITATION_CODE,
 } from '../models/repositories/mockDemoData';
 import { createMockAuthRepository, MOCK_LOGIN } from '../models/repositories/mockAuthRepository';
-import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
-import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
-import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import {
   createMockUserState,
   createSignedOutMockUserState,
 } from '../models/repositories/mockUserState';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
-import type { ThemePreference } from '../models/preferences/themePreferenceStorage';
 import type { CurrentUser } from '../models/api/schema';
 import type { Repositories } from '../models/repositories/Repositories';
 import { createMockUserRepository } from '../models/repositories/mockUserRepository';
-import { RepositoriesProvider } from '../app/RepositoriesProvider';
 import { initializeThemePreference } from '../app/themePreferenceDom';
-import { ThemePreferenceStorageProvider } from '../app/ThemePreferenceStorageProvider';
 import { campaignPath } from '../viewModels/campaignPaths';
 import { currentUserQueryKey } from '../viewModels/useSession';
-import { appRoutes } from '../app/routes';
 
+import { createTestQueryClient, TEST_USER } from './fixtures';
+import { renderRoute, type ProvidersOptions } from './renderRoute';
 vi.mock('../views/CampaignListView', () => ({
   CampaignListView: () => <h1 tabIndex={-1}>Mes campagnes</h1>,
 }));
-
-const authenticatedUser: CurrentUser = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'RolePlayMaster',
-  email: 'roleplaymaster@example.test',
-  createdAt: '2026-11-02T18:15:00Z',
-};
 
 afterEach(() => {
   window.localStorage.removeItem('lanterne.theme');
   document.documentElement.removeAttribute('data-theme');
 });
-
-function createRepositories(
-  session = createMockSessionRepository(),
-  auth = createMockAuthRepository(),
-  users = createMockUserRepository(),
-): Repositories {
-  return {
-    auth,
-    campaigns: createMockCampaignRepository(),
-    displaySessions: createMockDisplaySessionRepository(),
-    playerRolls: createMockPlayerRollRepository(),
-    playerScenes: createMockPlayerSceneRepository(),
-    users,
-    session,
-  };
-}
 
 function signedOutVisitor(): Pick<Repositories, 'auth' | 'session'> {
   const state = createSignedOutMockUserState();
@@ -71,41 +41,11 @@ function signedOutVisitor(): Pick<Repositories, 'auth' | 'session'> {
   };
 }
 
-function renderRoutes(
-  path: string,
-  options: {
-    session?: Repositories['session'];
-    auth?: Repositories['auth'];
-    users?: Repositories['users'];
-    themePreferenceStorage?: ReturnType<typeof createThemePreferenceStorage>;
-    initialThemePreference?: ThemePreference | null;
-  } = {},
-) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+function renderRoutes(entry: InitialEntry, options: ProvidersOptions = {}) {
+  return renderRoute(entry, {
+    themePreferenceStorage: createThemePreferenceStorage(() => window.localStorage),
+    ...options,
   });
-  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
-  const themePreferenceStorage =
-    options.themePreferenceStorage ?? createThemePreferenceStorage(() => window.localStorage);
-  const initialPreference =
-    options.initialThemePreference === undefined
-      ? themePreferenceStorage.read()
-      : options.initialThemePreference;
-  const rendered = render(
-    <QueryClientProvider client={queryClient}>
-      <ThemePreferenceStorageProvider
-        storage={themePreferenceStorage}
-        initialPreference={initialPreference}
-      >
-        <RepositoriesProvider
-          repositories={createRepositories(options.session, options.auth, options.users)}
-        >
-          <RouterProvider router={router} />
-        </RepositoriesProvider>
-      </ThemePreferenceStorageProvider>
-    </QueryClientProvider>,
-  );
-  return { router, queryClient, unmount: rendered.unmount };
 }
 
 describe('appRoutes', () => {
@@ -319,7 +259,7 @@ describe('appRoutes', () => {
     await waitFor(() => expect(status).toHaveTextContent('Vérification de la session'));
     expect(screen.queryByRole('heading', { name: 'Mes campagnes' })).not.toBeInTheDocument();
 
-    await act(async () => resolveSession?.(authenticatedUser));
+    await act(async () => resolveSession?.(TEST_USER));
 
     const heading = await screen.findByRole('heading', { name: 'Mes campagnes' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
@@ -346,7 +286,7 @@ describe('appRoutes', () => {
     const focusedLink = screen.getByRole('link', { name: 'Rejoindre une campagne' });
     expect(document.activeElement).toBe(focusedLink);
 
-    await act(async () => resolveSession?.(authenticatedUser));
+    await act(async () => resolveSession?.(TEST_USER));
 
     await screen.findByRole('heading', { name: 'Mes campagnes' });
     expect(document.activeElement).toBe(focusedLink);
@@ -364,9 +304,9 @@ describe('appRoutes', () => {
     expect(router.state.location.pathname).toBe('/connexion');
     expect(router.state.location.state).toEqual({ returnTo: '/rejoindre#7KQ2M-9XMAT' });
 
-    currentUser = authenticatedUser;
+    currentUser = TEST_USER;
     await act(async () => {
-      queryClient.setQueryData(currentUserQueryKey, authenticatedUser);
+      queryClient.setQueryData(currentUserQueryKey, TEST_USER);
     });
 
     expect(await screen.findByLabelText(/Code d\'invitation/)).toHaveValue('7KQ2M-9XMAT');
@@ -570,23 +510,9 @@ describe('appRoutes', () => {
   });
 
   it('removes the player display token from the browser address after loading', async () => {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const router = createMemoryRouter(appRoutes, { initialEntries: ['/vue-joueurs#secret-token'] });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ThemePreferenceStorageProvider
-          storage={createThemePreferenceStorage(() => window.localStorage)}
-          initialPreference={null}
-        >
-          <RepositoriesProvider
-            repositories={createRepositories(createMockSessionRepository(null))}
-          >
-            <RouterProvider router={router} />
-          </RepositoriesProvider>
-        </ThemePreferenceStorageProvider>
-      </QueryClientProvider>,
-    );
+    const { router } = renderRoutes('/vue-joueurs#secret-token', {
+      session: createMockSessionRepository(null),
+    });
 
     expect(await screen.findByRole('heading', { name: 'Vue joueurs' })).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.hash).toBe(''));
@@ -595,25 +521,11 @@ describe('appRoutes', () => {
   });
 
   it('rejects a backslash-based external return URL', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    queryClient.setQueryData(currentUserQueryKey, authenticatedUser);
-    const router = createMemoryRouter(appRoutes, {
-      initialEntries: [{ pathname: '/connexion', state: { returnTo: '/\\evil.example' } }],
-    });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <ThemePreferenceStorageProvider
-          storage={createThemePreferenceStorage(() => window.localStorage)}
-          initialPreference={null}
-        >
-          <RepositoriesProvider repositories={createRepositories()}>
-            <RouterProvider router={router} />
-          </RepositoriesProvider>
-        </ThemePreferenceStorageProvider>
-      </QueryClientProvider>,
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(currentUserQueryKey, TEST_USER);
+    const { router } = renderRoutes(
+      { pathname: '/connexion', state: { returnTo: '/\\evil.example' } },
+      { queryClient },
     );
 
     expect(await screen.findByRole('heading', { name: 'Mes campagnes' })).toBeInTheDocument();

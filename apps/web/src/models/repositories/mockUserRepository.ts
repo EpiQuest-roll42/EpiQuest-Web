@@ -1,5 +1,6 @@
-import type { CurrentUser, Problem } from '../api/schema';
-import { ApiError } from './ApiError';
+import type { CurrentUser } from '../api/schema';
+import type { ApiError } from './ApiError';
+import { clone, mockApiError } from './mockApi';
 import type { UserRepository } from './UserRepository';
 import {
   createMockUserState,
@@ -9,51 +10,14 @@ import {
   type MockUserState,
 } from './mockUserState';
 
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-  errors?: Problem['errors'],
-): Problem {
-  return {
-    type,
-    title,
-    status,
-    detail,
-    instance,
-    ...(errors === undefined ? {} : { errors }),
-  };
-}
-
 function createAuthenticationError(instance: string): ApiError {
-  return new ApiError(
-    createProblem(
-      401,
-      '/problems/unauthorized',
-      'Unauthorized',
-      'Authentication is required.',
-      instance,
-    ),
-  );
+  return mockApiError(401, 'Authentication is required.', instance);
 }
 
 function createInvalidCredentialsError(instance: string): ApiError {
-  return new ApiError(
-    createProblem(
-      400,
-      '/problems/validation-error',
-      'Bad Request',
-      'The current password is incorrect.',
-      instance,
-      [{ field: 'currentPassword', code: 'invalid_credentials' }],
-    ),
-  );
-}
-
-function clone<T>(value: T): T {
-  return structuredClone(value);
+  return mockApiError(400, 'The current password is incorrect.', instance, [
+    { field: 'currentPassword', code: 'invalid_credentials' },
+  ]);
 }
 
 export function createMockUserRepository(
@@ -77,15 +41,11 @@ export function createMockUserRepository(
         input.email.toLowerCase() !== account.user.email.toLowerCase()
       ) {
         if (input.currentPassword === undefined) {
-          throw new ApiError(
-            createProblem(
-              400,
-              '/problems/validation-error',
-              'Bad Request',
-              'A current password is required to change the email address.',
-              instance,
-              [{ field: 'currentPassword', code: 'password_required' }],
-            ),
+          throw mockApiError(
+            400,
+            'A current password is required to change the email address.',
+            instance,
+            [{ field: 'currentPassword', code: 'password_required' }],
           );
         }
         if (input.currentPassword !== account.password) {
@@ -96,30 +56,16 @@ export function createMockUserRepository(
       const emailOwner =
         input.email === undefined ? undefined : findMockUserByEmail(state, input.email);
       if (emailOwner !== undefined && emailOwner.user.id !== account.user.id) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The email address is already in use.',
-            instance,
-            [{ field: 'email', code: 'already_taken' }],
-          ),
-        );
+        throw mockApiError(409, 'The email address is already in use.', instance, [
+          { field: 'email', code: 'already_taken' },
+        ]);
       }
       const usernameOwner =
         input.username === undefined ? undefined : findMockUserByUsername(state, input.username);
       if (usernameOwner !== undefined && usernameOwner.user.id !== account.user.id) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The username is already in use.',
-            instance,
-            [{ field: 'username', code: 'already_taken' }],
-          ),
-        );
+        throw mockApiError(409, 'The username is already in use.', instance, [
+          { field: 'username', code: 'already_taken' },
+        ]);
       }
 
       account.user = {
@@ -136,27 +82,19 @@ export function createMockUserRepository(
         throw createInvalidCredentialsError('/users/me/password');
       }
       if (input.newPassword.length < 12) {
-        throw new ApiError(
-          createProblem(
-            400,
-            '/problems/validation-error',
-            'Bad Request',
-            'The new password must contain between 12 and 128 characters.',
-            '/users/me/password',
-            [{ field: 'newPassword', code: 'too_short', params: { min: 12 } }],
-          ),
+        throw mockApiError(
+          400,
+          'The new password must contain between 12 and 128 characters.',
+          '/users/me/password',
+          [{ field: 'newPassword', code: 'too_short', params: { min: 12 } }],
         );
       }
       if (input.newPassword.length > 128) {
-        throw new ApiError(
-          createProblem(
-            400,
-            '/problems/validation-error',
-            'Bad Request',
-            'The new password must contain between 12 and 128 characters.',
-            '/users/me/password',
-            [{ field: 'newPassword', code: 'too_long', params: { max: 128 } }],
-          ),
+        throw mockApiError(
+          400,
+          'The new password must contain between 12 and 128 characters.',
+          '/users/me/password',
+          [{ field: 'newPassword', code: 'too_long', params: { max: 128 } }],
         );
       }
       account.password = input.newPassword;

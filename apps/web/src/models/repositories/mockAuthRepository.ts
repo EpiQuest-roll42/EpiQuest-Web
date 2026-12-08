@@ -1,5 +1,5 @@
-import type { CurrentUser, FieldError, Problem } from '../api/schema';
-import { ApiError } from './ApiError';
+import type { CurrentUser, FieldError } from '../api/schema';
+import { clone, mockApiError } from './mockApi';
 import type { AuthRepository } from './AuthRepository';
 import {
   createMockUserState,
@@ -13,28 +13,6 @@ import {
 export const MOCK_LOGIN = { email: MOCK_USER.email, password: MOCK_USER_PASSWORD } as const;
 export const MOCK_MAX_FAILED_LOGINS = 5;
 export const MOCK_LOGIN_DELAY_MS = 300;
-
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-  field?: string,
-): Problem {
-  return {
-    type,
-    title,
-    status,
-    detail,
-    instance,
-    ...(field === undefined ? {} : { errors: [{ field, code: 'already_taken' }] }),
-  };
-}
-
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
 
 function createUserId(sequence: number): string {
   return `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`;
@@ -65,40 +43,17 @@ export function createMockAuthRepository(
       if (input.email.trim() === '') missing.push({ field: 'email', code: 'required' });
       if (input.password === '') missing.push({ field: 'password', code: 'required' });
       if (missing.length > 0) {
-        throw new ApiError({
-          type: '/problems/validation-error',
-          title: 'Bad Request',
-          status: 400,
-          detail: 'One or more validation errors occurred.',
-          instance: '/auth/login',
-          errors: missing,
-        });
+        throw mockApiError(400, 'One or more validation errors occurred.', '/auth/login', missing);
       }
 
       if (failedLogins >= MOCK_MAX_FAILED_LOGINS) {
-        throw new ApiError(
-          createProblem(
-            429,
-            '/problems/too-many-requests',
-            'Too Many Requests',
-            'Too many failed login attempts.',
-            '/auth/login',
-          ),
-        );
+        throw mockApiError(429, 'Too many failed login attempts.', '/auth/login');
       }
 
       const account = findMockUserByEmail(state, input.email.trim());
       if (account === undefined || account.password !== input.password) {
         failedLogins += 1;
-        throw new ApiError(
-          createProblem(
-            401,
-            '/problems/unauthorized',
-            'Unauthorized',
-            'The email or password is incorrect.',
-            '/auth/login',
-          ),
-        );
+        throw mockApiError(401, 'The email or password is incorrect.', '/auth/login');
       }
 
       failedLogins = 0;
@@ -108,28 +63,14 @@ export function createMockAuthRepository(
 
     async register(input): Promise<CurrentUser> {
       if (findMockUserByEmail(state, input.email) !== undefined) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The email address is already in use.',
-            '/auth/register',
-            'email',
-          ),
-        );
+        throw mockApiError(409, 'The email address is already in use.', '/auth/register', [
+          { field: 'email', code: 'already_taken' },
+        ]);
       }
       if (findMockUserByUsername(state, input.username) !== undefined) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The username is already in use.',
-            '/auth/register',
-            'username',
-          ),
-        );
+        throw mockApiError(409, 'The username is already in use.', '/auth/register', [
+          { field: 'username', code: 'already_taken' },
+        ]);
       }
 
       const user: CurrentUser = {
@@ -145,15 +86,7 @@ export function createMockAuthRepository(
 
     async logout(): Promise<void> {
       if (state.currentUserId === null) {
-        throw new ApiError(
-          createProblem(
-            401,
-            '/problems/unauthorized',
-            'Unauthorized',
-            'Authentication is required.',
-            '/auth/logout',
-          ),
-        );
+        throw mockApiError(401, 'Authentication is required.', '/auth/logout');
       }
       state.currentUserId = null;
     },

@@ -1,38 +1,14 @@
-import { act, renderHook } from '@testing-library/react';
-import { useEffect, type PropsWithChildren } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { act } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   INVITATION_CODE_REQUIRED_MESSAGE,
   invitationCodeFrom,
   useInvitationCodeForm,
 } from '../viewModels/useInvitationCodeForm';
+import { renderViewModel } from './renderViewModel';
 
 function renderInvitationCodeForm() {
-  const visited: string[] = [];
-
-  function LocationProbe() {
-    const location = useLocation();
-    useEffect(() => {
-      visited.push(`${location.pathname}${location.hash}`);
-    }, [location]);
-    return null;
-  }
-
-  function Wrapper({ children }: PropsWithChildren) {
-    return (
-      <MemoryRouter initialEntries={['/campagnes']}>
-        <LocationProbe />
-        <Routes>
-          <Route path="/campagnes" element={children} />
-          <Route path="*" element={null} />
-        </Routes>
-      </MemoryRouter>
-    );
-  }
-
-  const rendered = renderHook(() => useInvitationCodeForm(), { wrapper: Wrapper });
-  return { ...rendered, currentPath: () => visited.at(-1) };
+  return renderViewModel(() => useInvitationCodeForm(), { path: '/campagnes' });
 }
 
 describe('invitationCodeFrom', () => {

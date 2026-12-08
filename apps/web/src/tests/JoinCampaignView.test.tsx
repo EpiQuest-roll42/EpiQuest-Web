@@ -10,6 +10,7 @@ import {
   type JoinCampaignScreenState,
 } from '../viewModels/useJoinCampaign';
 import { expectNoAxeViolationsInBothPalettes } from './axeHelpers';
+import { TEST_INVITATION_PREVIEW as preview } from './fixtures';
 
 vi.mock('../viewModels/useJoinCampaign', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../viewModels/useJoinCampaign')>()),
@@ -17,12 +18,6 @@ vi.mock('../viewModels/useJoinCampaign', async (importOriginal) => ({
 }));
 
 const mockedUseJoinCampaign = vi.mocked(useJoinCampaign);
-
-const preview = {
-  campaignName: 'Le Bastion des Marées',
-  gm: { id: '00000000-0000-4000-8300-000000000001', username: 'CapitaineAzur' },
-  playerCount: 3,
-};
 
 function codeStep(overrides: Partial<JoinCampaignScreenState> = {}): JoinCampaignScreenState {
   return {

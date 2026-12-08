@@ -5,7 +5,6 @@ import type {
   Condition,
   Item,
   ItemSummary,
-  Problem,
   RuleRef,
   RuleRefPage,
   SrdAttribution,
@@ -14,7 +13,7 @@ import type {
   Spell,
   SpellSummary,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import { clone, mockApiError, paginate } from './mockApi';
 import type { SrdRepository } from './SrdRepository';
 
 const SPECIES: Species[] = [
@@ -130,64 +129,10 @@ const ATTRIBUTION: SrdAttribution = {
   },
 };
 
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-): Problem {
-  return { type, title, status, detail, instance };
-}
-
-function paginate<T>(
-  values: T[],
-  params: { cursor?: string; limit?: number } | undefined,
-  instance: string,
-): { items: T[]; nextCursor: string | null } {
-  const start = params?.cursor === undefined ? 0 : Number(params.cursor);
-  const limit = params?.limit ?? 20;
-  if (
-    !Number.isInteger(start) ||
-    start < 0 ||
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    limit > 100
-  ) {
-    throw new ApiError(
-      createProblem(
-        400,
-        '/problems/validation-error',
-        'Bad Request',
-        'The cursor or limit is invalid.',
-        instance,
-      ),
-    );
-  }
-  const items = values.slice(start, start + limit);
-  const nextOffset = start + items.length;
-  return {
-    items: clone(items),
-    nextCursor: nextOffset < values.length ? String(nextOffset) : null,
-  };
-}
-
 function getById<T extends { id: string }>(values: T[], ruleId: string, resource: string): T {
   const value = values.find((item) => item.id === ruleId);
   if (value === undefined) {
-    throw new ApiError(
-      createProblem(
-        404,
-        '/problems/not-found',
-        'Not Found',
-        'The requested SRD entry was not found.',
-        `/srd/${resource}/${ruleId}`,
-      ),
-    );
+    throw mockApiError(404, 'The requested SRD entry was not found.', `/srd/${resource}/${ruleId}`);
   }
   return clone(value);
 }

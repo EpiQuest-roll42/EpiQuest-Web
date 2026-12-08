@@ -1,8 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
 import { useRepositories } from '../app/repositoriesContext';
 import type { RollResult } from '../models/api/schema';
 import { PLAYER_DISPLAY_ROLL_LIMIT } from '../models/repositories/PlayerRollRepository';
+import { usePlayerDisplayQuery, type PlayerDisplayQueryState } from './usePlayerDisplayQuery';
 
 const LOAD_ERROR_MESSAGE = 'Impossible de charger les jets publics. Veuillez réessayer.';
 
@@ -11,27 +10,20 @@ export type PlayerRollViewState = Pick<RollResult, 'id' | 'expression' | 'total'
   characterName: string | null;
 };
 
-export interface PlayerRollsScreenState {
+export interface PlayerRollsScreenState extends Omit<
+  PlayerDisplayQueryState<PlayerRollViewState[]>,
+  'data'
+> {
   rolls: PlayerRollViewState[] | null;
-  hasCampaignId: boolean;
-  isLoading: boolean;
-  error: string | null;
-  retry: () => void;
 }
 
 export function usePlayerRolls(displayToken: string): PlayerRollsScreenState {
-  const { campaignId } = useParams();
   const { playerRolls } = useRepositories();
-  const enabled = campaignId !== undefined && displayToken !== '';
-  const query = useQuery({
-    queryKey: ['player-display-rolls', campaignId],
-    queryFn: async () => {
-      if (campaignId === undefined || displayToken === '') {
-        throw new Error("La campagne et le jeton d'affichage sont requis.");
-      }
-
-      const rolls = await playerRolls.listLatestPublicRolls(campaignId, displayToken);
-      return rolls
+  const { data, ...state } = usePlayerDisplayQuery(
+    'player-display-rolls',
+    displayToken,
+    async (campaignId, token) =>
+      (await playerRolls.listLatestPublicRolls(campaignId, token))
         .filter((roll) => roll.visibility === 'public')
         .slice(0, PLAYER_DISPLAY_ROLL_LIMIT)
         .map((roll) => ({
@@ -41,19 +33,8 @@ export function usePlayerRolls(displayToken: string): PlayerRollsScreenState {
           createdAt: roll.createdAt,
           rollerName: roll.roller.username,
           characterName: roll.character?.name ?? null,
-        }));
-    },
-    enabled,
-    staleTime: 0,
-  });
-
-  return {
-    rolls: query.data ?? null,
-    hasCampaignId: campaignId !== undefined,
-    isLoading: enabled && query.isFetching,
-    error: query.isError ? LOAD_ERROR_MESSAGE : null,
-    retry: () => {
-      void query.refetch();
-    },
-  };
+        })),
+    LOAD_ERROR_MESSAGE,
+  );
+  return { rolls: data, ...state };
 }

@@ -1,28 +1,16 @@
-import { useEffect, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router';
+import { useState } from 'react';
 import { useRepositories } from '../app/repositoriesContext';
 import type { RegisterInput } from '../models/api/schema';
-import { describeFieldError } from './fieldErrorMessages';
+import { checkLength, checkRequired } from './fieldChecks';
+import type { FieldErrors, FocusRequest } from './formErrors';
 import {
-  fieldErrorsFrom,
-  formErrorFrom,
-  hasFieldError,
-  noFieldErrors,
-  useFocusRequest,
-  type FieldErrors,
-  type FocusRequest,
-} from './formErrors';
-import {
-  characterCount,
   passwordStrength,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   type PasswordStrength,
 } from './passwordStrength';
-import { getSafeReturnTo } from './returnTo';
+import { useAuthenticationForm } from './useAuthenticationForm';
 import { checkUsername } from './usernameRules';
-import { currentUserQueryKey, useSession } from './useSession';
 
 export { TOO_MANY_ATTEMPTS_MESSAGE } from './formErrors';
 export const REGISTER_FAILED_MESSAGE = 'Inscription impossible pour le moment. Réessayez.';
@@ -40,7 +28,6 @@ const FORM_FIELDS = [...REGISTER_FIELDS, 'confirmPassword'] as const;
 type FormField = (typeof FORM_FIELDS)[number];
 export type RegisterFocusRequest = FocusRequest<FormField>;
 
-const NO_FIELD_ERRORS = noFieldErrors(FORM_FIELDS);
 const REGISTER_ERROR_MESSAGES = { fallback: REGISTER_FAILED_MESSAGE };
 const PASSWORD_LENGTH = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH };
 
@@ -64,81 +51,36 @@ export interface RegisterScreenState {
   submit: () => void;
 }
 
-function checkLength(
-  field: FormField,
-  value: string,
-  { min, max }: { min: number; max: number },
-): string | null {
-  const length = characterCount(value);
-  if (length === 0) {
-    return describeFieldError({ field, code: 'required' });
-  }
-  if (length < min) {
-    return describeFieldError({ field, code: 'too_short', params: { min } });
-  }
-  if (length > max) {
-    return describeFieldError({ field, code: 'too_long', params: { max } });
-  }
-  return null;
-}
-
 function checkConfirmation(password: string, confirmPassword: string): string | null {
-  if (confirmPassword === '') {
-    return describeFieldError({ field: 'confirmPassword', code: 'required' });
-  }
-  return confirmPassword === password ? null : PASSWORDS_DIFFER_MESSAGE;
+  return (
+    checkRequired('confirmPassword', confirmPassword) ??
+    (confirmPassword === password ? null : PASSWORDS_DIFFER_MESSAGE)
+  );
 }
 
 function checkFields(input: RegisterInput, confirmPassword: string): FieldErrors<FormField> {
   return {
     username: checkUsername(input.username),
-    email: input.email === '' ? describeFieldError({ field: 'email', code: 'required' }) : null,
+    email: checkRequired('email', input.email),
     password: checkLength('password', input.password, PASSWORD_LENGTH),
     confirmPassword: checkConfirmation(input.password, confirmPassword),
   };
 }
 
 export function useRegister(): RegisterScreenState {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { auth } = useRepositories();
-  const { isAuthenticated, error: sessionError } = useSession();
-  const returnTo = getSafeReturnTo(location.state);
-
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [checkErrors, setCheckErrors] = useState<FieldErrors<FormField>>(NO_FIELD_ERRORS);
 
-  const registerMutation = useMutation({
-    mutationFn: (input: RegisterInput) => auth.register(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: currentUserQueryKey }),
+  const form = useAuthenticationForm({
+    fields: FORM_FIELDS,
+    apiFields: REGISTER_FIELDS,
+    check: (input: RegisterInput) => checkFields(input, confirmPassword),
+    send: (input: RegisterInput) => auth.register(input),
+    messages: REGISTER_ERROR_MESSAGES,
   });
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      void navigate(returnTo, { replace: true });
-    }
-  }, [isAuthenticated, navigate, returnTo]);
-
-  function submit() {
-    if (registerMutation.isPending) {
-      return;
-    }
-    const input: RegisterInput = { username: username.trim(), email: email.trim(), password };
-    const errors = checkFields(input, confirmPassword);
-    setCheckErrors(errors);
-    if (hasFieldError(errors)) {
-      registerMutation.reset();
-      return;
-    }
-    registerMutation.mutate(input);
-  }
-
-  const apiFieldErrors = fieldErrorsFrom(registerMutation.error, REGISTER_FIELDS);
-  const focusRequest = useFocusRequest(checkErrors, registerMutation.error, FORM_FIELDS);
 
   return {
     username,
@@ -149,16 +91,14 @@ export function useRegister(): RegisterScreenState {
     setPassword,
     confirmPassword,
     setConfirmPassword,
-    usernameError: checkErrors.username ?? apiFieldErrors.username,
-    emailError: checkErrors.email ?? apiFieldErrors.email,
-    passwordError: checkErrors.password ?? apiFieldErrors.password,
-    confirmPasswordError: checkErrors.confirmPassword,
-    formError:
-      formErrorFrom(registerMutation.error, REGISTER_FIELDS, REGISTER_ERROR_MESSAGES) ??
-      sessionError,
+    usernameError: form.fieldErrors.username,
+    emailError: form.fieldErrors.email,
+    passwordError: form.fieldErrors.password,
+    confirmPasswordError: form.fieldErrors.confirmPassword,
+    formError: form.formError,
     passwordStrength: passwordStrength(password),
-    isSubmitting: registerMutation.isPending,
-    focusRequest,
-    submit,
+    isSubmitting: form.isPending,
+    focusRequest: form.focusRequest,
+    submit: () => form.submit({ username: username.trim(), email: email.trim(), password }),
   };
 }

@@ -1,13 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '../models/repositories/apiClient';
+import { describe, expect, it } from 'vitest';
 import { createHttpPlayerRollRepository } from '../models/repositories/httpPlayerRollRepository';
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockRollResult } from '../models/repositories/mockDice';
 import { MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import { createTestApiClient, jsonResponse, stubFetch, TEST_API_URL } from './httpFixtures';
 
 describe('player roll repositories', () => {
   it('returns the five latest public demo rolls', async () => {
@@ -37,29 +33,20 @@ describe('player roll repositories', () => {
   });
 
   it('requests five rolls with the display token and without cookies', async () => {
-    let request: Request | undefined;
     const roll = createMockRollResult('1d20+2', {
       id: MOCK_DEMO_IDS.playerPublicRoll1,
       visibility: 'public',
       campaignId: MOCK_DEMO_IDS.gameMasterCampaign,
     });
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      request = input instanceof Request ? input : new Request(input);
-      return new Response(JSON.stringify({ items: [roll], nextCursor: null }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    const repository = createHttpPlayerRollRepository(
-      createApiClient('https://api.example.test/api/v1'),
-    );
+    const fetchMock = stubFetch(jsonResponse(200, { items: [roll], nextCursor: null }));
+    const repository = createHttpPlayerRollRepository(createTestApiClient());
 
     await expect(
       repository.listLatestPublicRolls(MOCK_DEMO_IDS.gameMasterCampaign, 'display-token'),
     ).resolves.toEqual([roll]);
+    const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.url).toBe(
-      `https://api.example.test/api/v1/campaigns/${MOCK_DEMO_IDS.gameMasterCampaign}/rolls?limit=5`,
+      `${TEST_API_URL}/campaigns/${MOCK_DEMO_IDS.gameMasterCampaign}/rolls?limit=5`,
     );
     expect(request?.headers.get('X-Display-Token')).toBe('display-token');
     expect(request?.credentials).toBe('omit');
@@ -71,19 +58,8 @@ describe('player roll repositories', () => {
       visibility: 'private',
       campaignId: MOCK_DEMO_IDS.gameMasterCampaign,
     });
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(JSON.stringify({ items: [privateRoll], nextCursor: null }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-          }),
-      ),
-    );
-    const repository = createHttpPlayerRollRepository(
-      createApiClient('https://api.example.test/api/v1'),
-    );
+    stubFetch(jsonResponse(200, { items: [privateRoll], nextCursor: null }));
+    const repository = createHttpPlayerRollRepository(createTestApiClient());
 
     await expect(
       repository.listLatestPublicRolls(MOCK_DEMO_IDS.gameMasterCampaign, 'display-token'),

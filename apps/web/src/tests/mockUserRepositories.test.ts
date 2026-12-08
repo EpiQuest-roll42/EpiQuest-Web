@@ -3,7 +3,11 @@ import { ApiError } from '../models/repositories/ApiError';
 import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createMockUserRepository } from '../models/repositories/mockUserRepository';
-import { createMockUserState, MOCK_USER_PASSWORD } from '../models/repositories/mockUserState';
+import {
+  createMockUserState,
+  MOCK_OTHER_USER,
+  MOCK_USER_PASSWORD,
+} from '../models/repositories/mockUserState';
 
 describe('mock auth and user repositories', () => {
   it('shares authentication state with the session repository', async () => {
@@ -104,6 +108,20 @@ describe('mock auth and user repositories', () => {
         type: '/problems/conflict',
         status: 409,
         errors: [{ field: 'email', code: 'already_taken' }],
+      },
+    });
+  });
+
+  it('refuses the username of the other demo account, whatever its case, as the API would', async () => {
+    const userRepository = createMockUserRepository();
+
+    await expect(
+      userRepository.updateCurrentUser({ username: MOCK_OTHER_USER.username.toUpperCase() }),
+    ).rejects.toMatchObject({
+      problem: {
+        type: '/problems/conflict',
+        status: 409,
+        errors: [{ field: 'username', code: 'already_taken' }],
       },
     });
   });

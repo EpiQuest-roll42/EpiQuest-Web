@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef } from 'react';
 import { Button } from '../components/Button';
-import { TextField } from '../components/TextField';
+import { DetailList } from '../components/DetailList';
+import { Form } from '../components/Form';
+import { FormAlert } from '../components/FormAlert';
+import { useRequestedFocus } from '../components/useRequestedFocus';
 import { useJoinCampaign } from '../viewModels/useJoinCampaign';
+import { InvitationCodeField } from './fields';
 import styles from './JoinCampaignView.module.css';
 
 function playerCountLabel(playerCount: number): string {
@@ -45,21 +49,15 @@ export function JoinCampaignView() {
     }
   }, [isPreviewStep]);
 
-  useEffect(() => {
-    if (focusRequest === null) {
-      return;
-    }
-    const targets = { invitationCode: codeRef, form: formErrorRef };
-    targets[focusRequest.target].current?.focus();
-  }, [focusRequest]);
+  useRequestedFocus(focusRequest, { invitationCode: codeRef, form: formErrorRef });
 
   return (
-    <div className={styles.page}>
-      <div className={styles.card}>
+    <div className={`page ${styles.page}`}>
+      <div className="card stack">
         <h1 className={styles.title} tabIndex={-1}>
           Rejoindre une campagne
         </h1>
-        <p className={styles.intro}>
+        <p className="note">
           {isPreviewStep
             ? 'Vérifie la campagne avant de la rejoindre. Tu y entreras comme joueur.'
             : 'Entre le code ou ouvre le lien envoyé par ton MJ. Tu y entres comme joueur.'}
@@ -68,40 +66,23 @@ export function JoinCampaignView() {
           {statusMessage}
         </p>
 
-        {formError !== null && (
-          <p ref={formErrorRef} className={styles.alert} role="alert" tabIndex={-1}>
-            {formError}
-          </p>
-        )}
+        <FormAlert ref={formErrorRef} message={formError} />
 
         {preview === null ? (
-          <form
-            className={styles.form}
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              check();
-            }}
-          >
-            <TextField
+          <Form className="stack" onSubmit={check}>
+            <InvitationCodeField
               ref={codeRef}
-              label="Code d'invitation"
-              name="invitationCode"
-              required
               value={invitationCode}
               onChange={setInvitationCode}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
               help="Format : 7KQ2M-9XMAT"
               error={invitationCodeError}
             />
             <Button type="submit" className={styles.action} isLoading={isChecking}>
               Vérifier
             </Button>
-          </form>
+          </Form>
         ) : (
-          <section className={styles.preview} aria-labelledby={previewTitleId}>
+          <section className={`stack ${styles.preview}`} aria-labelledby={previewTitleId}>
             <h2
               ref={previewTitleRef}
               id={previewTitleId}
@@ -110,19 +91,13 @@ export function JoinCampaignView() {
             >
               {preview.campaignName}
             </h2>
-            <dl className={styles.details}>
-              <div className={styles.detail}>
-                <dt className={styles.term}>MJ</dt>
-                <dd className={styles.value}>{preview.gm.username}</dd>
-              </div>
-              <div className={styles.detail}>
-                <dt className={styles.term}>Joueurs</dt>
-                <dd className={styles.value}>{playerCountLabel(preview.playerCount)}</dd>
-              </div>
-            </dl>
-            <p className={styles.note}>
-              Tu pourras choisir ton personnage une fois dans la campagne.
-            </p>
+            <DetailList
+              details={[
+                { term: 'MJ', value: preview.gm.username },
+                { term: 'Joueurs', value: playerCountLabel(preview.playerCount) },
+              ]}
+            />
+            <p className="note">Tu pourras choisir ton personnage une fois dans la campagne.</p>
             <div className={styles.actions}>
               <Button className={styles.action} isLoading={isJoining} onClick={join}>
                 Rejoindre
