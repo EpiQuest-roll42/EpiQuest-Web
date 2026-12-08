@@ -1,46 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '../models/repositories/apiClient';
+import { describe, expect, it } from 'vitest';
 import { ApiError } from '../models/repositories/ApiError';
 import { createHttpUserRepository } from '../models/repositories/httpUserRepository';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
-
-function jsonResponse(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json',
-    },
-  });
-}
-
-function stubFetch(response: Response) {
-  const fetchMock = vi.fn<(request: Request) => Promise<Response>>(async () => response);
-  vi.stubGlobal('fetch', fetchMock);
-  return fetchMock;
-}
+import {
+  createTestApiClient,
+  jsonResponse,
+  rejectionOf,
+  stubFetch,
+  TEST_API_URL,
+} from './httpFixtures';
+import { TEST_USER } from './fixtures';
 
 function createRepository() {
-  return createHttpUserRepository(createApiClient('https://api.example.test'));
+  return createHttpUserRepository(createTestApiClient());
 }
 
-async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
-  return promise.then(
-    () => {
-      throw new Error('The promise was expected to reject.');
-    },
-    (error: unknown) => error,
-  );
-}
-
-const updatedUser = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'NouveauPseudo',
-  email: 'roleplaymaster@example.test',
-  createdAt: '2026-10-02T18:15:00Z',
-};
+const updatedUser = { ...TEST_USER, username: 'NouveauPseudo' };
 
 describe('http user repository', () => {
   it('patches /users/me with the input and returns the updated user', async () => {
@@ -51,7 +25,7 @@ describe('http user repository', () => {
     ).resolves.toEqual(updatedUser);
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.method).toBe('PATCH');
-    expect(request?.url).toBe('https://api.example.test/users/me');
+    expect(request?.url).toBe(`${TEST_API_URL}/users/me`);
     await expect(request?.json()).resolves.toEqual({ username: 'NouveauPseudo' });
   });
 
@@ -86,7 +60,7 @@ describe('http user repository', () => {
     await expect(createRepository().changePassword(input)).resolves.toBeUndefined();
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('https://api.example.test/users/me/password');
+    expect(request?.url).toBe(`${TEST_API_URL}/users/me/password`);
     await expect(request?.json()).resolves.toEqual(input);
   });
 
@@ -98,7 +72,7 @@ describe('http user repository', () => {
     ).resolves.toBeUndefined();
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('https://api.example.test/users/me/deletion');
+    expect(request?.url).toBe(`${TEST_API_URL}/users/me/deletion`);
   });
 
   it('throws an ApiError when the account deletion is refused', async () => {

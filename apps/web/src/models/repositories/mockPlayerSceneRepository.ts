@@ -1,6 +1,8 @@
 import type { MapPartyView, ScenePartyView } from '../api/schema';
 import type { PlayerSceneRepository } from './PlayerSceneRepository';
 import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from './mockDemoData';
+import { clone } from './mockApi';
+import { cellSetForCells } from './mockCellSets';
 
 const DEMO_GRID: MapPartyView['grid'] = {
   type: 'square',
@@ -18,21 +20,6 @@ const VISIBLE_CELLS = [
 
 const EXPLORED_CELLS = [...VISIBLE_CELLS, { col: 4, row: 3 }, { col: 4, row: 4 }];
 
-function cellSetForCells(
-  cells: Array<{ col: number; row: number }>,
-): MapPartyView['fog']['visible'] {
-  const bytes = new Uint8Array(Math.ceil((DEMO_GRID.cols * DEMO_GRID.rows) / 8));
-  for (const cell of cells) {
-    const index = cell.row * DEMO_GRID.cols + cell.col;
-    const byteIndex = Math.floor(index / 8);
-    bytes[byteIndex] = (bytes[byteIndex] ?? 0) | (1 << (7 - (index % 8)));
-  }
-  return {
-    encoding: 'bitset',
-    data: btoa(String.fromCharCode(...bytes)),
-  };
-}
-
 const DEMO_PARTY_MAP: MapPartyView = {
   view: 'party',
   id: MOCK_DEMO_IDS.map,
@@ -45,7 +32,7 @@ const DEMO_PARTY_MAP: MapPartyView = {
     {
       id: MOCK_DEMO_IDS.area,
       name: 'Salle de veille',
-      cells: cellSetForCells(VISIBLE_CELLS),
+      cells: cellSetForCells(DEMO_GRID, VISIBLE_CELLS),
     },
   ],
   decor: [{ kind: 'lantern', cell: { col: 3, row: 3 }, rotation: 0 }],
@@ -69,8 +56,8 @@ const DEMO_PARTY_MAP: MapPartyView = {
     },
   ],
   fog: {
-    visible: cellSetForCells(VISIBLE_CELLS),
-    explored: cellSetForCells(EXPLORED_CELLS),
+    visible: cellSetForCells(DEMO_GRID, VISIBLE_CELLS),
+    explored: cellSetForCells(DEMO_GRID, EXPLORED_CELLS),
   },
   templates: [],
 };
@@ -101,7 +88,7 @@ const DEMO_PLAYER_SCENE: ScenePartyView = {
 export function createMockPlayerSceneRepository(): PlayerSceneRepository {
   return {
     async getScene() {
-      return structuredClone(DEMO_PLAYER_SCENE);
+      return clone(DEMO_PLAYER_SCENE);
     },
   };
 }

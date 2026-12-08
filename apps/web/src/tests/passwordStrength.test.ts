@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { characterCount, passwordStrength } from '../viewModels/passwordStrength';
+import { characterCount } from '../viewModels/fieldChecks';
+import { passwordStrength } from '../viewModels/passwordStrength';
 
 function metRequirements(password: string): boolean[] {
   return passwordStrength(password).requirements.map((requirement) => requirement.isMet);

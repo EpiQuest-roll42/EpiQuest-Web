@@ -1,9 +1,16 @@
 import type { CurrentUser } from '../api/schema';
-import { MOCK_DEMO_USER } from './mockDemoData';
+import { clone } from './mockApi';
+import { MOCK_DEMO_CREATED_AT, MOCK_DEMO_OTHER_GAME_MASTER, MOCK_DEMO_USER } from './mockDemoData';
 
 export const MOCK_USER_PASSWORD = 'SuperSecurePassword123!';
 
 export const MOCK_USER: CurrentUser = MOCK_DEMO_USER;
+
+export const MOCK_OTHER_USER: CurrentUser = {
+  ...MOCK_DEMO_OTHER_GAME_MASTER,
+  email: 'gardiennedesbrumes@example.test',
+  createdAt: MOCK_DEMO_CREATED_AT,
+};
 
 export interface MockUserAccount {
   user: CurrentUser;
@@ -17,10 +24,13 @@ export interface MockUserState {
 }
 
 export function createMockUserState(currentUser: CurrentUser | null = MOCK_USER): MockUserState {
-  const user = currentUser === null ? null : structuredClone(currentUser);
+  const user = currentUser === null ? null : clone(currentUser);
+  const users = [clone(MOCK_OTHER_USER), ...(user === null ? [] : [user])];
 
   return {
-    accounts: new Map(user === null ? [] : [[user.id, { user, password: MOCK_USER_PASSWORD }]]),
+    accounts: new Map(
+      users.map((account) => [account.id, { user: account, password: MOCK_USER_PASSWORD }]),
+    ),
     currentUserId: user?.id ?? null,
     nextUserId: 2,
   };

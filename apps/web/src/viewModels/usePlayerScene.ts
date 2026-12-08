@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { useParams } from 'react-router';
 import { useRepositories } from '../app/repositoriesContext';
 import type { CellSet, MapPartyView, ScenePartyView } from '../models/api/schema';
+import { usePlayerDisplayQuery, type PlayerDisplayQueryState } from './usePlayerDisplayQuery';
 
 const LOAD_ERROR_MESSAGE = 'Impossible de charger la vue joueurs. Veuillez réessayer.';
 
@@ -66,39 +65,22 @@ export interface PlayerSceneViewState {
   map: PlayerMapViewState | null;
 }
 
-export interface PlayerSceneScreenState {
+export interface PlayerSceneScreenState extends Omit<
+  PlayerDisplayQueryState<PlayerSceneViewState>,
+  'data'
+> {
   scene: PlayerSceneViewState | null;
-  hasCampaignId: boolean;
-  isLoading: boolean;
-  error: string | null;
-  retry: () => void;
 }
 
 export function usePlayerScene(displayToken: string): PlayerSceneScreenState {
-  const { campaignId } = useParams();
   const { playerScenes } = useRepositories();
-  const enabled = campaignId !== undefined && displayToken !== '';
-  const query = useQuery({
-    queryKey: ['player-display-scene', campaignId],
-    queryFn: async () => {
-      if (campaignId === undefined || displayToken === '') {
-        throw new Error("La campagne et le jeton d'affichage sont requis.");
-      }
-      return toPlayerSceneView(await playerScenes.getScene(campaignId, displayToken));
-    },
-    enabled,
-    staleTime: 0,
-  });
-
-  return {
-    scene: query.data ?? null,
-    hasCampaignId: campaignId !== undefined,
-    isLoading: enabled && query.isFetching,
-    error: query.isError ? LOAD_ERROR_MESSAGE : null,
-    retry: () => {
-      void query.refetch();
-    },
-  };
+  const { data, ...state } = usePlayerDisplayQuery(
+    'player-display-scene',
+    displayToken,
+    async (campaignId, token) => toPlayerSceneView(await playerScenes.getScene(campaignId, token)),
+    LOAD_ERROR_MESSAGE,
+  );
+  return { scene: data, ...state };
 }
 
 function toPlayerSceneView(scene: ScenePartyView): PlayerSceneViewState {

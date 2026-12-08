@@ -1,6 +1,5 @@
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import type { Problem } from '../models/api/schema';
 import { ApiError } from '../models/repositories/ApiError';
 import {
   fieldErrorsFrom,
@@ -12,21 +11,12 @@ import {
   useFocusRequest,
   type FieldErrors,
 } from '../viewModels/formErrors';
+import { apiError } from './fixtures';
 
-// L'ordre d'un écran d'inscription : c'est lui qui choisit le champ du focus.
 const FIELDS = ['username', 'email', 'password'] as const;
 type Field = (typeof FIELDS)[number];
 
 const MESSAGES = { fallback: 'Inscription impossible pour le moment.' };
-
-function apiError(status: number, errors?: Problem['errors']): ApiError {
-  return new ApiError({
-    type: '/problems/test',
-    title: 'Test',
-    status,
-    ...(errors ? { errors } : {}),
-  });
-}
 
 describe('form errors', () => {
   it('starts with no error on any field', () => {

@@ -1,8 +1,6 @@
 import type {
   ActiveEffect,
   AddEffectInput,
-  Cell,
-  CellSet,
   CreateMapInput,
   CreateMapTemplateInput,
   CreateMapTokenInput,
@@ -22,14 +20,21 @@ import type {
   ParameterLimit,
   ParameterMapId,
   ParameterTokenId,
-  Problem,
   TokenGm,
   UpdateDoorInput,
   UpdateMapInput,
   UpdateMapTemplateInput,
   UpdateMapTokenInput,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import type { ApiError } from './ApiError';
+import { clone, mockApiError, paginate } from './mockApi';
+import {
+  cellSetForCells,
+  emptyCellSet,
+  fullCellSet,
+  mergeCellSets,
+  subtractCellSets,
+} from './mockCellSets';
 import type { MapRepository } from './MapRepository';
 import { createMockRollResult } from './mockDice';
 import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS, MOCK_DEMO_UPDATED_AT } from './mockDemoData';
@@ -51,20 +56,6 @@ const MOCK_WEBP_TILE = Uint8Array.from(
   (character) => character.charCodeAt(0),
 );
 
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-): Problem {
-  return { type, title, status, detail, instance };
-}
-
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
 function createId(state: MockMapState): Id {
   const id = `00000000-0000-4000-8000-${String(state.nextId).padStart(12, '0')}`;
   state.nextId += 1;
@@ -74,80 +65,9 @@ function createId(state: MockMapState): Id {
 function getMap(state: MockMapState, mapId: string): StoredMap {
   const map = state.maps.get(mapId);
   if (map === undefined) {
-    throw new ApiError(
-      createProblem(
-        404,
-        '/problems/not-found',
-        'Not Found',
-        'The requested map was not found.',
-        `/maps/${mapId}`,
-      ),
-    );
+    throw mockApiError(404, 'The requested map was not found.', `/maps/${mapId}`);
   }
   return map;
-}
-
-function emptyCellSet(grid: MapGmView['grid']): CellSet {
-  const byteCount = Math.ceil((grid.cols * grid.rows) / 8);
-  const bytes = new Uint8Array(byteCount);
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return { encoding: 'bitset', data: btoa(binary) };
-}
-
-function fullCellSet(grid: MapGmView['grid']): CellSet {
-  const cellCount = grid.cols * grid.rows;
-  const bytes = new Uint8Array(Math.ceil(cellCount / 8)).fill(0xff);
-  const remainingBits = cellCount % 8;
-  if (remainingBits > 0) {
-    bytes[bytes.length - 1] = (0xff << (8 - remainingBits)) & 0xff;
-  }
-  return encodeCellSet(bytes);
-}
-
-function decodeCellSet(cellSet: CellSet): Uint8Array {
-  const binary = atob(cellSet.data);
-  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
-}
-
-function encodeCellSet(bytes: Uint8Array): CellSet {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return { encoding: 'bitset', data: btoa(binary) };
-}
-
-function cellSetForCells(grid: MapGmView['grid'], cells: Cell[]): CellSet {
-  const bytes = new Uint8Array(Math.ceil((grid.cols * grid.rows) / 8));
-  for (const cell of cells) {
-    const index = cell.row * grid.cols + cell.col;
-    const byteIndex = Math.floor(index / 8);
-    bytes[byteIndex] = (bytes[byteIndex] ?? 0) | (1 << (7 - (index % 8)));
-  }
-  return encodeCellSet(bytes);
-}
-
-function mergeCellSets(grid: MapGmView['grid'], current: CellSet, additional: CellSet): CellSet {
-  const currentBytes = decodeCellSet(current);
-  const additionalBytes = decodeCellSet(additional);
-  const merged = new Uint8Array(Math.ceil((grid.cols * grid.rows) / 8));
-  for (let index = 0; index < merged.length; index += 1) {
-    merged[index] = (currentBytes[index] ?? 0) | (additionalBytes[index] ?? 0);
-  }
-  return encodeCellSet(merged);
-}
-
-function subtractCellSets(grid: MapGmView['grid'], minuend: CellSet, subtrahend: CellSet): CellSet {
-  const minuendBytes = decodeCellSet(minuend);
-  const subtrahendBytes = decodeCellSet(subtrahend);
-  const result = new Uint8Array(Math.ceil((grid.cols * grid.rows) / 8));
-  for (let index = 0; index < result.length; index += 1) {
-    result[index] = (minuendBytes[index] ?? 0) & ~(subtrahendBytes[index] ?? 0);
-  }
-  return encodeCellSet(result);
 }
 
 function refreshVisibleFog(view: MapGmView): void {
@@ -168,14 +88,11 @@ function toSummary(map: StoredMap): MapSummary {
 }
 
 function createNotFound(instance: string, detail: string): ApiError {
-  return new ApiError(createProblem(404, '/problems/not-found', 'Not Found', detail, instance));
+  return mockApiError(404, detail, instance);
 }
 
 function createConflict(instance: string, detail: string, code: string): ApiError {
-  return new ApiError({
-    ...createProblem(409, '/problems/conflict', 'Conflict', detail, instance),
-    errors: [{ field: 'map', code }],
-  });
+  return mockApiError(409, detail, instance, [{ field: 'map', code }]);
 }
 
 function createMockMapState(): MockMapState {
@@ -301,32 +218,7 @@ export function createMockMapRepository(): MapRepository {
       const maps = [...state.maps.values()]
         .filter((map) => map.campaignId === campaignId)
         .map(toSummary);
-      const start = params?.cursor === undefined ? 0 : Number(params.cursor);
-      const limit = params?.limit ?? 20;
-      if (
-        !Number.isInteger(start) ||
-        start < 0 ||
-        !Number.isInteger(limit) ||
-        limit < 1 ||
-        limit > 100
-      ) {
-        throw new ApiError(
-          createProblem(
-            400,
-            '/problems/validation-error',
-            'Bad Request',
-            'The cursor or limit is invalid.',
-            `/campaigns/${campaignId}/maps`,
-          ),
-        );
-      }
-
-      const items = maps.slice(start, start + limit);
-      const nextOffset = start + items.length;
-      return clone({
-        items,
-        nextCursor: nextOffset < maps.length ? String(nextOffset) : null,
-      });
+      return paginate(maps, params, `/campaigns/${campaignId}/maps`);
     },
 
     async createMap(campaignId: ParameterCampaignId, input: CreateMapInput): Promise<MapGmView> {
@@ -344,10 +236,10 @@ export function createMockMapRepository(): MapRepository {
         decor: [],
         tokens: [],
         fog: {
-          visible: emptyCellSet({ ...input.grid, cellSizeMeters: 1.5 }),
-          explored: emptyCellSet({ ...input.grid, cellSizeMeters: 1.5 }),
-          manualReveals: emptyCellSet({ ...input.grid, cellSizeMeters: 1.5 }),
-          manualHides: emptyCellSet({ ...input.grid, cellSizeMeters: 1.5 }),
+          visible: emptyCellSet(input.grid),
+          explored: emptyCellSet(input.grid),
+          manualReveals: emptyCellSet(input.grid),
+          manualHides: emptyCellSet(input.grid),
         },
         templates: [],
         autoReveal: false,
@@ -380,14 +272,10 @@ export function createMockMapRepository(): MapRepository {
     async uploadMapBackground(mapId: ParameterMapId, file: Blob): Promise<MapGmView> {
       const map = getMap(state, mapId);
       if (file.size > 10 * 1024 * 1024) {
-        throw new ApiError(
-          createProblem(
-            413,
-            '/problems/payload-too-large',
-            'Payload Too Large',
-            'The map background exceeds the 10 MB limit.',
-            `/maps/${mapId}/background`,
-          ),
+        throw mockApiError(
+          413,
+          'The map background exceeds the 10 MB limit.',
+          `/maps/${mapId}/background`,
         );
       }
       map.view.background = {
@@ -403,14 +291,10 @@ export function createMockMapRepository(): MapRepository {
     async getMapTile(mapId: ParameterMapId, x, y, params): Promise<Blob> {
       const map = getMap(state, mapId);
       if (params?.mask !== undefined && params.mask.length > 64) {
-        throw new ApiError(
-          createProblem(
-            400,
-            '/problems/validation-error',
-            'Bad Request',
-            'The tile mask cannot exceed 64 characters.',
-            `/maps/${mapId}/tiles/${x}/${y}`,
-          ),
+        throw mockApiError(
+          400,
+          'The tile mask cannot exceed 64 characters.',
+          `/maps/${mapId}/tiles/${x}/${y}`,
         );
       }
       if (
@@ -436,26 +320,10 @@ export function createMockMapRepository(): MapRepository {
       const map = getMap(state, mapId);
       const providedVersion = ifMatch.replace(/^"|"$/g, '');
       if (providedVersion.length === 0) {
-        throw new ApiError(
-          createProblem(
-            428,
-            '/problems/precondition-required',
-            'Precondition Required',
-            'An If-Match header is required.',
-            `/maps/${mapId}/geometry`,
-          ),
-        );
+        throw mockApiError(428, 'An If-Match header is required.', `/maps/${mapId}/geometry`);
       }
       if (providedVersion !== String(map.view.geometryVersion)) {
-        throw new ApiError(
-          createProblem(
-            412,
-            '/problems/precondition-failed',
-            'Precondition Failed',
-            'The map geometry has changed.',
-            `/maps/${mapId}/geometry`,
-          ),
-        );
+        throw mockApiError(412, 'The map geometry has changed.', `/maps/${mapId}/geometry`);
       }
 
       map.view.walls = input.walls.map((wall) => ({

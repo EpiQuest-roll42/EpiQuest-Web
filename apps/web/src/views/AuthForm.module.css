@@ -1,0 +1,16 @@
+.title {
+  margin: 0;
+}
+
+.alert {
+  margin: var(--space-4) 0 0;
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.submit {
+  margin-top: var(--space-2);
+}

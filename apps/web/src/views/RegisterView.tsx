@@ -1,9 +1,13 @@
-import { useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import { Check, Circle } from 'lucide-react';
 import { Button } from '../components/Button';
+import { Form } from '../components/Form';
+import { FormAlert } from '../components/FormAlert';
 import { TextField } from '../components/TextField';
+import { useRequestedFocus } from '../components/useRequestedFocus';
 import { useRegister } from '../viewModels/useRegister';
-import { USERNAME_HELP } from '../viewModels/usernameRules';
+import authForm from './AuthForm.module.css';
+import { EmailField, UsernameField } from './fields';
 import styles from './RegisterView.module.css';
 
 const STRENGTH_SEGMENTS = [1, 2, 3, 4] as const;
@@ -36,63 +40,31 @@ export function RegisterView() {
   const strengthId = useId();
   const requirementsId = useId();
 
-  useEffect(() => {
-    if (focusRequest === null) {
-      return;
-    }
-    const targets = {
-      username: usernameRef,
-      email: emailRef,
-      password: passwordRef,
-      confirmPassword: confirmPasswordRef,
-      form: formErrorRef,
-    };
-    targets[focusRequest.target].current?.focus();
-  }, [focusRequest]);
+  useRequestedFocus(focusRequest, {
+    username: usernameRef,
+    email: emailRef,
+    password: passwordRef,
+    confirmPassword: confirmPasswordRef,
+    form: formErrorRef,
+  });
 
   return (
     <>
-      <h1 className={styles.title} tabIndex={-1}>
+      <h1 className={authForm.title} tabIndex={-1}>
         Créer un compte
       </h1>
 
-      {formError !== null && (
-        <p ref={formErrorRef} className={styles.alert} role="alert" tabIndex={-1}>
-          {formError}
-        </p>
-      )}
+      <FormAlert ref={formErrorRef} className={authForm.alert} message={formError} />
 
-      <form
-        className={styles.form}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <TextField
+      <Form className={`${authForm.form} ${styles.form}`} onSubmit={submit}>
+        <UsernameField
           ref={usernameRef}
-          label="Pseudo"
-          name="username"
-          required
           value={username}
           onChange={setUsername}
-          autoComplete="username"
-          help={USERNAME_HELP}
           error={usernameError}
         />
 
-        <TextField
-          ref={emailRef}
-          label="Adresse e-mail"
-          type="email"
-          name="email"
-          required
-          value={email}
-          onChange={setEmail}
-          autoComplete="email"
-          error={emailError}
-        />
+        <EmailField ref={emailRef} value={email} onChange={setEmail} error={emailError} />
 
         <TextField
           ref={passwordRef}
@@ -163,10 +135,10 @@ export function RegisterView() {
           error={confirmPasswordError}
         />
 
-        <Button type="submit" className={styles.submit} isLoading={isSubmitting}>
+        <Button type="submit" className={authForm.submit} isLoading={isSubmitting}>
           Créer mon compte
         </Button>
-      </form>
+      </Form>
 
       <p className={styles.signin}>
         Déjà un compte ? <a href="/connexion">Se connecter</a>

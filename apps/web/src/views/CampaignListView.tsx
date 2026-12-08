@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
 import { Crown, UserRound } from 'lucide-react';
 import { Button } from '../components/Button';
-import { TextField } from '../components/TextField';
+import { Form } from '../components/Form';
+import { useRequestedFocus } from '../components/useRequestedFocus';
 import {
   CREATE_CAMPAIGN_PATH,
   campaignPath,
@@ -13,6 +14,7 @@ import {
 } from '../viewModels/campaignPaths';
 import { useCampaignList, type CampaignRoleFilter } from '../viewModels/useCampaignList';
 import { useInvitationCodeForm } from '../viewModels/useInvitationCodeForm';
+import { InvitationCodeField } from './fields';
 import styles from './CampaignListView.module.css';
 
 const ROLE_FILTERS: readonly { value: CampaignRoleFilter; label: string }[] = [
@@ -95,11 +97,7 @@ export function CampaignListView() {
     }
   }, [campaigns.length, isLoadingMore]);
 
-  useEffect(() => {
-    if (focusRequest !== null) {
-      codeRef.current?.focus();
-    }
-  }, [focusRequest]);
+  useRequestedFocus(focusRequest, { invitationCode: codeRef, form: codeRef });
 
   function handleLoadMore() {
     countBeforeLoadMore.current = campaigns.length;
@@ -107,7 +105,7 @@ export function CampaignListView() {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={`page ${styles.page}`}>
       <div>
         <h1 ref={headingRef} className={styles.title} tabIndex={-1}>
           Mes campagnes
@@ -134,7 +132,7 @@ export function CampaignListView() {
         </div>
 
         {error !== null ? (
-          <div className={styles.alert}>
+          <div className={`error-alert ${styles.alert}`}>
             <p className={styles.alertMessage} role="alert">
               {error}
             </p>
@@ -155,7 +153,7 @@ export function CampaignListView() {
           <ul ref={listRef} className={styles.list} aria-label="Liste des campagnes">
             {campaigns.map((campaign) => (
               <li key={campaign.id}>
-                <article className={styles.card}>
+                <article className={`card ${styles.card}`}>
                   <div className={styles.cardHeader}>
                     <h2 className={styles.cardTitle}>
                       <a className={styles.cardTitleLink} href={campaignPath(campaign.id)}>
@@ -239,7 +237,7 @@ export function CampaignListView() {
         ) : null}
 
         {showCampaigns && loadMoreError !== null ? (
-          <p className={styles.alert} role="alert">
+          <p className={`error-alert ${styles.loadMoreAlert}`} role="alert">
             {loadMoreError}
           </p>
         ) : null}
@@ -257,44 +255,31 @@ export function CampaignListView() {
       </div>
 
       <aside className={styles.aside}>
-        <section className={styles.panel} aria-labelledby={joinTitleId}>
+        <section className={`card ${styles.panel}`} aria-labelledby={joinTitleId}>
           <h2 id={joinTitleId} className={styles.panelTitle}>
             Rejoindre une campagne
           </h2>
-          <p className={styles.panelText}>
+          <p className="note">
             Entre le code ou ouvre le lien envoyé par ton MJ. Tu y entres comme joueur.
           </p>
-          <form
-            className={styles.panelForm}
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              submit();
-            }}
-          >
-            <TextField
+          <Form className={`stack ${styles.panelForm}`} onSubmit={submit}>
+            <InvitationCodeField
               ref={codeRef}
-              label="Code d'invitation"
-              name="invitationCode"
-              required
               value={invitationCode}
               onChange={setInvitationCode}
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
               error={invitationCodeError}
             />
             <Button type="submit" className={styles.panelButton}>
               Rejoindre
             </Button>
-          </form>
+          </Form>
         </section>
 
-        <section className={styles.panel} aria-labelledby={createTitleId}>
+        <section className={`card ${styles.panel}`} aria-labelledby={createTitleId}>
           <h2 id={createTitleId} className={styles.panelTitle}>
             Passer MJ
           </h2>
-          <p className={styles.panelText}>
+          <p className="note">
             Crée ta propre campagne : tu en deviens le MJ, sans perdre tes personnages joueurs
             ailleurs.
           </p>

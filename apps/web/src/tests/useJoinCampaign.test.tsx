@@ -1,19 +1,7 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { useEffect, type PropsWithChildren } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RepositoriesProvider } from '../app/RepositoriesProvider';
-import type { CampaignPlayerView, InvitationPreview, Problem } from '../models/api/schema';
-import { ApiError } from '../models/repositories/ApiError';
 import type { CampaignRepository } from '../models/repositories/CampaignRepository';
-import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
-import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
-import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
-import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
-import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import { TOO_MANY_ATTEMPTS_MESSAGE } from '../viewModels/formErrors';
 import {
   ALREADY_MEMBER_MESSAGE,
@@ -30,30 +18,12 @@ import {
   type JoinCampaignScreenState,
 } from '../viewModels/useJoinCampaign';
 
-const preview: InvitationPreview = {
-  campaignName: 'Le Bastion des Marées',
-  gm: { id: '00000000-0000-4000-8300-000000000001', username: 'CapitaineAzur' },
-  playerCount: 3,
-};
-
-const joinedCampaign: CampaignPlayerView = {
-  viewerRole: 'player',
-  id: '00000000-0000-4000-8400-000000000001',
-  name: preview.campaignName,
-  gm: preview.gm,
-  playerCount: 4,
-  myCharacter: null,
-  createdAt: '2026-11-05T19:00:00Z',
-};
-
-function apiError(status: number, errors?: Problem['errors']): ApiError {
-  return new ApiError({
-    type: '/problems/test',
-    title: 'Test',
-    status,
-    ...(errors ? { errors } : {}),
-  });
-}
+import {
+  apiError,
+  TEST_INVITATION_PREVIEW as preview,
+  TEST_JOINED_CAMPAIGN as joinedCampaign,
+} from './fixtures';
+import { renderViewModel } from './renderViewModel';
 
 function renderJoinCampaign({
   initialEntry = '/rejoindre',
@@ -64,45 +34,11 @@ function renderJoinCampaign({
   lookupInvitation?: CampaignRepository['lookupInvitation'];
   join?: CampaignRepository['join'];
 } = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-  const repositories = {
-    auth: createMockAuthRepository(),
-    campaigns: { ...createMockCampaignRepository(), lookupInvitation, join },
-    displaySessions: createMockDisplaySessionRepository(),
-    playerRolls: createMockPlayerRollRepository(),
-    playerScenes: createMockPlayerSceneRepository(),
-    users: createMockUserRepository(),
-    session: createMockSessionRepository(),
-  };
-  const visited: string[] = [];
-
-  function LocationProbe() {
-    const location = useLocation();
-    useEffect(() => {
-      visited.push(`${location.pathname}${location.hash}`);
-    }, [location]);
-    return null;
-  }
-
-  function Wrapper({ children }: PropsWithChildren) {
-    return (
-      <QueryClientProvider client={queryClient}>
-        <RepositoriesProvider repositories={repositories}>
-          <MemoryRouter initialEntries={[initialEntry]}>
-            <LocationProbe />
-            <Routes>
-              <Route path="/rejoindre" element={children} />
-              <Route path="*" element={null} />
-            </Routes>
-          </MemoryRouter>
-        </RepositoriesProvider>
-      </QueryClientProvider>
-    );
-  }
-
-  const rendered = renderHook(() => useJoinCampaign(), { wrapper: Wrapper });
-  return { ...rendered, invalidate, currentPath: () => visited.at(-1) };
+  return renderViewModel(() => useJoinCampaign(), {
+    repositories: { campaigns: { ...createMockCampaignRepository(), lookupInvitation, join } },
+    path: '/rejoindre',
+    initialEntry,
+  });
 }
 
 function typeCode(result: { current: JoinCampaignScreenState }, code: string) {

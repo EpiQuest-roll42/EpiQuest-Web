@@ -1,10 +1,18 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RouteStatusProvider } from '../app/RouteStatusProvider';
+import { RouteStatusRegion } from '../app/layout/RouteStatusRegion';
 import { ProfileView } from '../views/ProfileView';
-import { useProfile, type ProfileScreenState } from '../viewModels/useProfile';
+import {
+  USERNAME_SAVED_MESSAGE,
+  useProfile,
+  type ProfileScreenState,
+} from '../viewModels/useProfile';
 import { USERNAME_HELP } from '../viewModels/usernameRules';
 import { expectNoAxeViolationsInBothPalettes } from './axeHelpers';
+import { TEST_USER as user } from './fixtures';
+import { renderWithProviders } from './renderRoute';
 
 vi.mock('../viewModels/useProfile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../viewModels/useProfile')>()),
@@ -12,13 +20,6 @@ vi.mock('../viewModels/useProfile', async (importOriginal) => ({
 }));
 
 const mockedUseProfile = vi.mocked(useProfile);
-
-const user = {
-  id: '00000000-0000-4000-8000-000000000001',
-  username: 'RolePlayMaster',
-  email: 'roleplaymaster@example.test',
-  createdAt: '2026-10-02T18:15:00Z',
-};
 
 function profile(overrides: Partial<ProfileScreenState> = {}): ProfileScreenState {
   return {
@@ -29,7 +30,7 @@ function profile(overrides: Partial<ProfileScreenState> = {}): ProfileScreenStat
     formError: null,
     isSaving: false,
     focusRequest: null,
-    save: vi.fn(),
+    saveUsername: vi.fn(),
     ...overrides,
   };
 }
@@ -84,7 +85,7 @@ describe('ProfileView', () => {
     await user.keyboard('{Enter}');
 
     expect(state.setUsername).toHaveBeenCalledWith('N');
-    expect(state.save).toHaveBeenCalledTimes(1);
+    expect(state.saveUsername).toHaveBeenCalledTimes(1);
   });
 
   it('ties the error to the field, which takes the focus', () => {
@@ -128,6 +129,27 @@ describe('ProfileView', () => {
       'aria-busy',
       'true',
     );
+  });
+
+  it('announces the saved username in the status region of the page', async () => {
+    const actual = await vi.importActual<typeof import('../viewModels/useProfile')>(
+      '../viewModels/useProfile',
+    );
+    mockedUseProfile.mockImplementation(actual.useProfile);
+    const keyboard = userEvent.setup();
+    renderWithProviders(
+      <RouteStatusProvider>
+        <RouteStatusRegion />
+        <ProfileView />
+      </RouteStatusProvider>,
+    );
+    await waitFor(() => expect(usernameField()).toHaveValue('RolePlayMaster'));
+
+    await keyboard.clear(usernameField());
+    await keyboard.type(usernameField(), 'NouveauPseudo{Enter}');
+
+    expect(await screen.findByText(USERNAME_SAVED_MESSAGE)).toHaveAttribute('role', 'status');
+    expect(screen.getAllByRole('definition')[0]).toHaveTextContent('NouveauPseudo');
   });
 
   it('has no axe violation, with or without an error', async () => {

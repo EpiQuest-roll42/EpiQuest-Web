@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '../models/repositories/apiClient';
 import { ApiError } from '../models/repositories/ApiError';
 import { createHttpAuthRepository } from '../models/repositories/httpAuthRepository';
 import {
@@ -9,9 +8,16 @@ import {
 } from '../models/repositories/mockAuthRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createSignedOutMockUserState } from '../models/repositories/mockUserState';
+import {
+  createTestApiClient,
+  jsonResponse,
+  rejectionOf,
+  stubFetch,
+  TEST_API_URL,
+} from './httpFixtures';
+import { TEST_USER } from './fixtures';
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -129,31 +135,11 @@ describe('mock auth repository login', () => {
   });
 });
 
-function jsonResponse(status: number, body?: unknown) {
-  return new Response(body === undefined ? null : JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': status >= 400 ? 'application/problem+json' : 'application/json',
-    },
-  });
-}
-
 describe('http auth repository', () => {
-  const user = {
-    id: '00000000-0000-4000-8000-000000000001',
-    username: 'RolePlayMaster',
-    email: 'roleplaymaster@example.test',
-    createdAt: '2026-11-02T18:15:00Z',
-  };
-
-  function stubFetch(response: Response) {
-    const fetchMock = vi.fn<(request: Request) => Promise<Response>>(async () => response);
-    vi.stubGlobal('fetch', fetchMock);
-    return fetchMock;
-  }
+  const user = TEST_USER;
 
   function createRepository() {
-    return createHttpAuthRepository(createApiClient('https://api.example.test'));
+    return createHttpAuthRepository(createTestApiClient());
   }
 
   it('posts the credentials to /auth/login and returns the user', async () => {
@@ -164,7 +150,7 @@ describe('http auth repository', () => {
     ).resolves.toEqual(user);
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('https://api.example.test/auth/login');
+    expect(request?.url).toBe(`${TEST_API_URL}/auth/login`);
     await expect(request?.json()).resolves.toEqual({
       email: user.email,
       password: 'mot-de-passe-de-test',
@@ -176,9 +162,9 @@ describe('http auth repository', () => {
       jsonResponse(401, { type: '/problems/unauthorized', title: 'Unauthorized', status: 401 }),
     );
 
-    const error = await createRepository()
-      .login({ email: user.email, password: 'faux' })
-      .catch((caught: unknown) => caught);
+    const error = await rejectionOf(
+      createRepository().login({ email: user.email, password: 'faux' }),
+    );
 
     expect(error).toBeInstanceOf(ApiError);
     expect((error as ApiError).problem.status).toBe(401);
@@ -191,7 +177,7 @@ describe('http auth repository', () => {
     await expect(createRepository().register(input)).resolves.toEqual(user);
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('https://api.example.test/auth/register');
+    expect(request?.url).toBe(`${TEST_API_URL}/auth/register`);
     await expect(request?.json()).resolves.toEqual(input);
   });
 
@@ -205,9 +191,13 @@ describe('http auth repository', () => {
       }),
     );
 
-    const error = await createRepository()
-      .register({ email: user.email, username: user.username, password: 'mot-de-passe-de-test' })
-      .catch((caught: unknown) => caught);
+    const error = await rejectionOf(
+      createRepository().register({
+        email: user.email,
+        username: user.username,
+        password: 'mot-de-passe-de-test',
+      }),
+    );
 
     expect((error as ApiError).problem).toMatchObject({
       status: 409,
@@ -221,7 +211,7 @@ describe('http auth repository', () => {
     await expect(createRepository().logout()).resolves.toBeUndefined();
     const request = fetchMock.mock.calls[0]?.[0];
     expect(request?.method).toBe('POST');
-    expect(request?.url).toBe('https://api.example.test/auth/logout');
+    expect(request?.url).toBe(`${TEST_API_URL}/auth/logout`);
   });
 
   it('throws an ApiError when logging out without a session', async () => {

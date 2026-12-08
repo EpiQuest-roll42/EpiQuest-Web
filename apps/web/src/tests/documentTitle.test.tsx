@@ -1,52 +1,13 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { isValidElement } from 'react';
-import type { ReactNode } from 'react';
 import { createMemoryRouter, Navigate, RouterProvider, type RouteObject } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../app/App';
-import { RepositoriesProvider } from '../app/RepositoriesProvider';
-import { ThemePreferenceStorageProvider } from '../app/ThemePreferenceStorageProvider';
 import { RouteTitleLayout } from '../app/layout/RouteTitleLayout';
 import { isRouteHandle } from '../app/RouteHandle';
 import { appRoutes } from '../app/routes';
-import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
-import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
-import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
-import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
-import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
-import { createMockUserRepository } from '../models/repositories/mockUserRepository';
-import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
-
-function renderWithRepositories(ui: ReactNode) {
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <RepositoriesProvider
-        repositories={{
-          auth: createMockAuthRepository(),
-          campaigns: createMockCampaignRepository(),
-          displaySessions: createMockDisplaySessionRepository(),
-          playerRolls: createMockPlayerRollRepository(),
-          playerScenes: createMockPlayerSceneRepository(),
-          users: createMockUserRepository(),
-          session: createMockSessionRepository(),
-        }}
-      >
-        <ThemePreferenceStorageProvider
-          storage={createThemePreferenceStorage(() => window.localStorage)}
-          initialPreference={null}
-        >
-          {ui}
-        </ThemePreferenceStorageProvider>
-      </RepositoriesProvider>
-    </QueryClientProvider>,
-  );
-}
+import { renderWithProviders } from './renderRoute';
 
 vi.mock('../views/CampaignListView', () => ({
   CampaignListView: () => <h1>Mes campagnes</h1>,
@@ -74,7 +35,7 @@ describe('document title', () => {
   it('follows client-side navigation', async () => {
     const user = userEvent.setup();
     const router = createMemoryRouter(appRoutes, { initialEntries: ['/campagnes'] });
-    renderWithRepositories(<RouterProvider router={router} />);
+    renderWithProviders(<RouterProvider router={router} />);
     await waitFor(() => expect(document.title).toBe('Mes campagnes · Lanterne'));
 
     await user.click(screen.getByRole('link', { name: 'Rejoindre une campagne' }));
@@ -94,7 +55,7 @@ describe('document title', () => {
   });
 
   it('is set when the real application starts', async () => {
-    renderWithRepositories(<App />);
+    renderWithProviders(<App />);
 
     expect(await screen.findByRole('heading', { name: 'Mes campagnes' })).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe('Mes campagnes · Lanterne'));

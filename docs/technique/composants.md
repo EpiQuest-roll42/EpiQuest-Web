@@ -1,6 +1,6 @@
 # Composants de l'application web
 
-Cette page décrit les composants de la charte graphique (`docs/charte-graphique.pdf`, page 2) : le bouton, le champ de texte et le pion. Elle s'adresse à toute personne qui écrit un écran.
+Cette page décrit les composants de la charte graphique (`docs/charte-graphique.pdf`, page 2) : le bouton, le champ de texte et le pion, ainsi que les briques communes des formulaires et la liste de détails. Elle s'adresse à toute personne qui écrit un écran.
 
 **La règle** : un écran n'écrit jamais son propre bouton, son propre champ ni son propre pion. Il utilise ces composants, qui portent une fois pour toutes l'accessibilité (WCAG 2.2 AA) et les couleurs de la charte.
 
@@ -10,6 +10,11 @@ Cette page décrit les composants de la charte graphique (`docs/charte-graphique
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web/src/components/Button.tsx`            | Le bouton.                                                                                                                |
 | `apps/web/src/components/TextField.tsx`         | Le champ de texte.                                                                                                        |
+| `apps/web/src/views/fields.tsx`                 | Les champs saisis sur plusieurs écrans, réglés une fois : `EmailField`, `UsernameField`, `InvitationCodeField`.           |
+| `apps/web/src/components/Form.tsx`              | Le formulaire vérifié par son ViewModel, sans la validation du navigateur.                                                |
+| `apps/web/src/components/FormAlert.tsx`         | Le message d'erreur de tout un formulaire.                                                                                |
+| `apps/web/src/components/useRequestedFocus.ts`  | Le hook qui déplace le focus là où le ViewModel le demande.                                                               |
+| `apps/web/src/components/DetailList.tsx`        | Une liste de paires libellé et valeur.                                                                                    |
 | `apps/web/src/components/LanternLogo.tsx`       | Le symbole de Lanterne, en SVG, qui prend la couleur du texte.                                                            |
 | `apps/web/src/components/ThemeToggle.tsx`       | La bascule de palette (soleil ou lune), construite sur `Button`.                                                          |
 | `apps/web/src/components/Token.tsx`             | Le pion.                                                                                                                  |
@@ -120,6 +125,56 @@ L'API ne renvoie jamais de phrase, seulement un code et ses paramètres (`FieldE
 - `required` sert aussi aux vérifications faites par le ViewModel avant l'envoi : le même code donne le même message, que l'erreur vienne de l'écran ou de l'API.
 - Le contrat ne fixe pas encore la liste complète des codes : quand une route en documente un nouveau, on l'ajoute ici, dans `fieldErrorMessages.ts` et dans son test.
 
+### Les champs communs à plusieurs écrans
+
+Un champ saisi sur plusieurs écrans est réglé une seule fois dans `views/fields.tsx`, pour qu'il ait partout le même libellé, le même `name` et les mêmes aides du navigateur. L'écran ne donne que la valeur, `onChange`, l'erreur et la `ref` :
+
+```tsx
+<UsernameField ref={usernameRef} value={username} onChange={setUsername} error={usernameError} />
+```
+
+| Champ                 | Écrans                   | Réglages                                                                                           |
+| --------------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `EmailField`          | Connexion, inscription   | `type="email"`, `autoComplete="email"`.                                                            |
+| `UsernameField`       | Inscription, profil      | `autoComplete="username"`, sans majuscule automatique ni correcteur, les règles du pseudo en aide. |
+| `InvitationCodeField` | Mes campagnes, rejoindre | `autoCapitalize="characters"`, sans remplissage automatique ni correcteur : ce n'est pas un mot.   |
+
+Ils sont dans `views/` et non dans `components/` : `UsernameField` affiche l'aide de `usernameRules`, un ViewModel, et un composant de la charte n'importe pas de ViewModel. Les réglages qu'ils fixent ne peuvent pas être remplacés par l'écran (le typage les retire des props).
+
+## Le formulaire
+
+```tsx
+useRequestedFocus(focusRequest, { email: emailRef, form: alertRef });
+
+<FormAlert ref={alertRef} message={formError} />
+<Form className="stack" onSubmit={submit}>
+  <EmailField ref={emailRef} value={email} onChange={setEmail} error={emailError} />
+  <Button type="submit" isLoading={isSubmitting}>
+    Se connecter
+  </Button>
+</Form>
+```
+
+- **`Form`** pose `noValidate` et empêche le rechargement de la page : `onSubmit` est appelé sans argument, au clic comme avec Entrée. La validation du navigateur est désactivée parce que ses bulles disparaissent seules et sont mal annoncées par les lecteurs d'écran, alors que le ViewModel affiche chaque erreur sous son champ (WCAG 3.3.1).
+- **`FormAlert`** affiche le message de tout le formulaire, et rien sans message. `role="alert"` l'annonce dès qu'il apparaît ; `tabIndex={-1}` permet d'y mettre le focus sans l'ajouter à l'ordre de tabulation. Il porte la classe globale `.error-alert` ; l'écran lui donne sa marge par `className`.
+- **`useRequestedFocus(focusRequest, cibles)`** déplace le focus sur la cible de chaque **nouvelle** demande du ViewModel (`{ target: 'email' }`, `{ target: 'form' }`…). Une demande n'est suivie qu'une fois : le focus n'est jamais repris pendant la saisie, même quand la View se met à jour. Les cibles sont les `ref` de l'écran : `{ email: emailRef, password: passwordRef, form: alertRef }`.
+
+## La liste de détails
+
+```tsx
+<DetailList
+  details={[
+    { term: 'MJ', value: preview.gm.username },
+    { term: 'Joueurs', value: preview.playerCount },
+  ]}
+/>
+```
+
+- Une liste de description (`dl`, `dt`, `dd`) : un lecteur d'écran annonce chaque valeur avec son libellé (WCAG 1.3.1).
+- Les deux-points sont ajoutés par le CSS (`.detail-list__term::after`), hors du texte du libellé.
+- Chaque libellé doit être unique dans la liste : il sert de clé React.
+- Une valeur longue (adresse e-mail, nom de campagne de 60 caractères) passe à la ligne au lieu de déborder (WCAG 1.4.10).
+
 ## Le logo
 
 ```tsx
@@ -168,6 +223,9 @@ L'API ne renvoie jamais de phrase, seulement un code et ses paramètres (`FieldE
 | `src/tests/TextField.test.tsx`         | Libellé relié, champ obligatoire, aide et erreur dans la description, `aria-invalid`, icône d'erreur, identifiants distincts, saisie, `autoComplete`.                                 |
 | `src/tests/ThemeToggle.test.tsx`       | Soleil ou lune selon la palette, `aria-pressed`, nom fixe, icône masquée, clic, Entrée et Espace, axe dans les deux états.                                                            |
 | `src/tests/Token.test.tsx`             | Initiales, noms accessibles, aucun PV pour une créature, états du contrat, forme selon le camp, sélection au clavier.                                                                 |
+| `src/tests/fields.test.tsx`            | Les réglages de chaque champ commun : `type`, `name`, `autoComplete`, majuscules et correcteur, aide du pseudo.                                                                       |
+| `src/tests/Form.test.tsx`              | `noValidate`, envoi avec Entrée sans rechargement, `FormAlert` absent sans message puis annoncé et focalisable, `useRequestedFocus` une fois par demande.                             |
+| `src/tests/DetailList.test.tsx`        | Chaque valeur avec son libellé, dans l'ordre, et axe.                                                                                                                                 |
 | `src/tests/fieldErrorMessages.test.ts` | Chaque code, ses paramètres, et un code inconnu qui ne montre rien de l'API.                                                                                                          |
 | `src/tests/themeTokens.test.ts`        | Les styles : taille minimale, variantes, champ en erreur, forme des pions, motifs du brouillard, aucune couleur en dur.                                                               |
 

@@ -1,11 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '../models/repositories/apiClient';
+import { describe, expect, it } from 'vitest';
 import { createHttpSessionRepository } from '../models/repositories/httpSessionRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+import { createTestApiClient, jsonResponse, stubFetch } from './httpFixtures';
 
 describe('session repositories', () => {
   it('returns the current user from the mock repository', async () => {
@@ -23,22 +19,10 @@ describe('session repositories', () => {
   });
 
   it('treats an API 401 as an unauthenticated session', async () => {
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(
-          JSON.stringify({
-            type: '/problems/unauthorized',
-            title: 'Unauthorized',
-            status: 401,
-          }),
-          {
-            status: 401,
-            headers: { 'Content-Type': 'application/problem+json' },
-          },
-        ),
+    const fetchMock = stubFetch(
+      jsonResponse(401, { type: '/problems/unauthorized', title: 'Unauthorized', status: 401 }),
     );
-    vi.stubGlobal('fetch', fetchMock);
-    const repository = createHttpSessionRepository(createApiClient('https://api.example.test'));
+    const repository = createHttpSessionRepository(createTestApiClient());
 
     await expect(repository.getCurrentUser()).resolves.toBeNull();
     expect(fetchMock).toHaveBeenCalledOnce();
