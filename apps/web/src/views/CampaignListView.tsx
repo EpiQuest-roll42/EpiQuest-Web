@@ -113,8 +113,8 @@ export function CampaignListView() {
           Mes campagnes
         </h1>
         <p className={styles.intro}>
-          Un même compte peut être MJ d’une campagne et joueur dans une autre : le rôle dépend de la
-          campagne.
+          Un même compte peut être MJ d\'une campagne et joueur dans une autre : le rôle dépend de
+          la campagne.
         </p>
         <p className="visually-hidden" role="status">
           {statusMessage}
@@ -274,7 +274,7 @@ export function CampaignListView() {
           >
             <TextField
               ref={codeRef}
-              label="Code d’invitation"
+              label="Code d\'invitation"
               name="invitationCode"
               required
               value={invitationCode}

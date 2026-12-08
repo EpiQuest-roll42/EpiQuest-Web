@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useRepositories } from '../app/repositoriesContext';
 import type { CampaignRole, CampaignSummary } from '../models/api/schema';
 
-const campaignListQueryKey = ['campaigns'] as const;
+export const campaignListQueryKey = ['campaigns'] as const;
 const LOAD_ERROR_MESSAGE = 'Impossible de charger les campagnes. Veuillez réessayer.';
 export const LOAD_MORE_ERROR_MESSAGE = 'Impossible de charger la suite. Veuillez réessayer.';
 

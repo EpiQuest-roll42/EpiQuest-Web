@@ -5,7 +5,7 @@ import type { ThemePreferenceStorageContextValue } from './themePreferenceStorag
 export function useThemePreferenceStorage(): ThemePreferenceStorageContextValue {
   const preferences = useContext(ThemePreferenceStorageContext);
   if (preferences === null) {
-    throw new Error('Les préférences de thème doivent être fournies à l’application.');
+    throw new Error("Les préférences de thème doivent être fournies à l'application.");
   }
   return preferences;
 }

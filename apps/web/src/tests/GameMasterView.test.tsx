@@ -106,7 +106,7 @@ describe('GameMasterView', () => {
     await user.click(openButton);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Impossible d’ouvrir la vue joueurs. Veuillez réessayer.',
+      "Impossible d'ouvrir la vue joueurs. Veuillez réessayer.",
     );
     expect(screen.queryByText('secret')).not.toBeInTheDocument();
     expect(popup.close).toHaveBeenCalledOnce();

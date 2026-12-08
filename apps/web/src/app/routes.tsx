@@ -1,4 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router';
+import { JoinCampaignRoute } from './JoinCampaignRoute';
 import { RequireAuthentication } from './RequireAuthentication';
 import { AppLayout } from './layout/AppLayout';
 import { AuthLayout } from './layout/AuthLayout';
@@ -8,7 +9,6 @@ import { RouteTitleLayout } from './layout/RouteTitleLayout';
 import { ThemePreferenceLayout } from './layout/ThemePreferenceLayout';
 import type { RouteHandle } from './RouteHandle';
 import { CampaignListView } from '../views/CampaignListView';
-import { JoinCampaignView } from '../views/JoinCampaignView';
 import { LoginView } from '../views/LoginView';
 import { NotFoundView } from '../views/NotFoundView';
 import { RegisterView } from '../views/RegisterView';
@@ -67,7 +67,7 @@ export const appRoutes: RouteObject[] = [
                 path: 'rejoindre',
                 element: (
                   <RequireAuthentication>
-                    <JoinCampaignView />
+                    <JoinCampaignRoute />
                   </RequireAuthentication>
                 ),
                 handle: { title: 'Rejoindre une campagne' } satisfies RouteHandle,

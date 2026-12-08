@@ -27,7 +27,7 @@ export function usePlayerRolls(displayToken: string): PlayerRollsScreenState {
     queryKey: ['player-display-rolls', campaignId],
     queryFn: async () => {
       if (campaignId === undefined || displayToken === '') {
-        throw new Error('La campagne et le jeton d’affichage sont requis.');
+        throw new Error("La campagne et le jeton d'affichage sont requis.");
       }
 
       const rolls = await playerRolls.listLatestPublicRolls(campaignId, displayToken);

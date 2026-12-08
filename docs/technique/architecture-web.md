@@ -82,7 +82,9 @@ La liste des campagnes du compte de démo (`mockCampaignRepository`) contient 23
 - **Un joueur sans personnage** (« Le Phare des Noyés », `myCharacter: null`) : la carte n'affiche pas « Ouvrir ma fiche ».
 - **Les longueurs maximales du contrat** : un nom de campagne de 60 caractères, un pseudo de MJ de 20 caractères et un nom de personnage de 60 caractères (« Les Cendres d’Orvalle »).
 
-Chaque personnage affiché sur une carte (Mira, Tobin et Aldérick) a sa fiche dans `mockCharacterRepository`, dans la même campagne : la liste `MOCK_DEMO_CAMPAIGN_CHARACTERS` de `mockDemoData.ts` les relie, et un test le vérifie. Les identifiants ajoutés sont dans les groupes `8100` (campagnes), `8200` (personnages) et `8300` (autres MJ) : ceux que génèrent `create` et la création de personnage restent dans le groupe `8000` et ne peuvent pas les rejoindre.
+Chaque personnage affiché sur une carte (Mira, Tobin et Aldérick) a sa fiche dans `mockCharacterRepository`, dans la même campagne : la liste `MOCK_DEMO_CAMPAIGN_CHARACTERS` de `mockDemoData.ts` les relie, et un test le vérifie. Les identifiants ajoutés sont dans les groupes `8100` (campagnes), `8200` (personnages), `8300` (autres MJ) et `8400` (campagne à rejoindre) : ceux que génèrent `create` et la création de personnage restent dans le groupe `8000` et ne peuvent pas les rejoindre.
+
+**Rejoindre une campagne avec les données simulées** : le code `B4STN-M4R3S` (`MOCK_DEMO_JOINABLE_INVITATION_CODE`) donne l'aperçu du « Bastion des Marées », une campagne dont l'utilisateur n'est pas encore membre ; la rejoindre l'ajoute à la fin de sa liste, comme joueur sans personnage. Le code `7KQ2M-9XMAT` de « La Mine perdue » donne aussi un aperçu, mais la rejoindre répond 409 `already_member`, puisque l'utilisateur en est le MJ. Tout autre code au bon format répond 404, un code au mauvais format 400.
 
 **Se connecter avec les données simulées** (`VITE_MOCK_SESSION=anonymous`) :
 
@@ -101,23 +103,23 @@ Le routing utilise React Router 8 en mode « data » (ADR 0011). Les routes sont
 
 ### Les routes
 
-| Adresse                              | View                | Accès                       | Chargement   |
-| ------------------------------------ | ------------------- | --------------------------- | ------------ |
-| `/`                                  | -                   | redirige vers `/campagnes`  | -            |
-| `/connexion`                         | `LoginView`         | public                      | immédiat     |
-| `/inscription`                       | `RegisterView`      | public                      | immédiat     |
-| `/campagnes`                         | `CampaignListView`  | connecté                    | immédiat     |
-| `/campagnes/:campaignId`             | `GameMasterView`    | connecté                    | à la demande |
-| `/campagnes/nouvelle`                | à écrire            | connecté                    | -            |
-| `/campagnes/:campaignId/partie`      | à écrire            | connecté                    | -            |
-| `/campagnes/:campaignId/preparation` | à écrire            | connecté                    | -            |
-| `/campagnes/:campaignId/quitter`     | à écrire            | connecté                    | -            |
-| `/campagnes/:campaignId/transferer`  | à écrire            | connecté                    | -            |
-| `/personnages/:characterId`          | à écrire            | connecté                    | -            |
-| `/rejoindre`                         | `JoinCampaignView`  | connecté                    | immédiat     |
-| `/vue-joueurs`                       | `PlayerDisplayView` | public (aide sans campagne) | à la demande |
-| `/vue-joueurs/:campaignId`           | `PlayerDisplayView` | public (jeton d'affichage)  | à la demande |
-| toute autre adresse                  | `NotFoundView`      | public                      | immédiat     |
+| Adresse                              | View                                         | Accès                       | Chargement   |
+| ------------------------------------ | -------------------------------------------- | --------------------------- | ------------ |
+| `/`                                  | -                                            | redirige vers `/campagnes`  | -            |
+| `/connexion`                         | `LoginView`                                  | public                      | immédiat     |
+| `/inscription`                       | `RegisterView`                               | public                      | immédiat     |
+| `/campagnes`                         | `CampaignListView`                           | connecté                    | immédiat     |
+| `/campagnes/:campaignId`             | `GameMasterView`                             | connecté                    | à la demande |
+| `/campagnes/nouvelle`                | à écrire                                     | connecté                    | -            |
+| `/campagnes/:campaignId/partie`      | à écrire                                     | connecté                    | -            |
+| `/campagnes/:campaignId/preparation` | à écrire                                     | connecté                    | -            |
+| `/campagnes/:campaignId/quitter`     | à écrire                                     | connecté                    | -            |
+| `/campagnes/:campaignId/transferer`  | à écrire                                     | connecté                    | -            |
+| `/personnages/:characterId`          | à écrire                                     | connecté                    | -            |
+| `/rejoindre`                         | `JoinCampaignView` (par `JoinCampaignRoute`) | connecté                    | immédiat     |
+| `/vue-joueurs`                       | `PlayerDisplayView`                          | public (aide sans campagne) | à la demande |
+| `/vue-joueurs/:campaignId`           | `PlayerDisplayView`                          | public (jeton d'affichage)  | à la demande |
+| toute autre adresse                  | `NotFoundView`                               | public                      | immédiat     |
 
 Les adresses **« à écrire »** mènent à des écrans **pas encore écrits**, déjà liés depuis la liste des campagnes pour ne pas les oublier : création (« Créer une campagne », panneau « Passer MJ »), préparation de la campagne par le MJ (« Préparer » : cartes, rencontres, notes, PNJ, lieux, quêtes et documents), partie en cours (« Rejoindre la partie »), confirmation pour quitter (« Quitter la campagne… »), choix du nouveau MJ (« Transférer le rôle de MJ… ») et fiche du personnage (« Ouvrir ma fiche »). Elles sont construites par `viewModels/campaignPaths.ts`, et nulle part ailleurs. « Ouvrir la vue MJ » mène à `/campagnes/:campaignId`, comme le titre de la carte. Tant que leur route n'existe pas, elles affichent la page introuvable, sauf `/campagnes/nouvelle`, prise par `/campagnes/:campaignId`, qui affiche la vue MJ. Chaque route s'ajoutera à côté de `:campaignId` : React Router classe les segments fixes avant les paramètres, `campagnes/nouvelle` passera donc devant sans autre changement.
 
@@ -173,7 +175,11 @@ Une région `role="status"` **toujours présente**, dans le `main` de chaque mis
 
 Le code d'invitation et le jeton d'affichage sont passés dans le **fragment** (`#…`), jamais dans un paramètre `?…=` : le navigateur n'envoie jamais le fragment au serveur, qui ne peut donc pas l'écrire dans ses journaux.
 
-- **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code. Il est conservé pendant un passage par `/connexion`. Le formulaire « Rejoindre une campagne » de la liste (`useInvitationCodeForm`) ne rejoint rien lui-même : il ouvre cette adresse avec le code saisi, ou avec celui d'un lien d'invitation collé tel quel.
+- **`/rejoindre#XXXXX-XXXXX`** : `useJoinCampaign` lit le code et en pré-remplit le champ « Code d'invitation ». Il est conservé pendant un passage par `/connexion`. Le formulaire « Rejoindre une campagne » de la liste (`useInvitationCodeForm`) ne rejoint rien lui-même : il ouvre cette adresse avec le code saisi, ou avec celui d'un lien d'invitation collé tel quel.
+  - **Deux étapes** : « Vérifier » envoie le code à `lookupInvitation` (`POST /invitations/lookup`) et affiche l'aperçu de la campagne (nom, MJ, nombre de joueurs) ; « Rejoindre » l'envoie à `join` (`POST /campaigns/join`), invalide la liste des campagnes, puis ouvre `/campagnes/:campaignId` en remplaçant l'entrée d'historique. « Annuler » revient au code, gardé dans le champ. Le choix du personnage (`characterId`) n'est pas demandé ici : il se fera plus tard, avec `setMyCharacter`.
+  - **Le code est normalisé avant l'envoi** (`normalizeInvitationCode`) : lien collé réduit à son fragment, majuscules, espaces retirés, tiret ajouté entre les deux groupes de cinq caractères. Il est ensuite comparé au format du contrat (`InvitationCode`, alphabet Crockford sans I, L, O ni U) : un code mal formé n'est jamais envoyé. Le code part toujours dans le **corps** de la requête, jamais dans l'adresse.
+  - **`JoinCampaignRoute`** (`src/app/`) remonte l'écran quand seul le fragment change, par exemple quand un autre lien d'invitation est collé dans la barre d'adresse : le navigateur ne recharge pas la page, et l'écran repartirait sinon de l'ancien code, de son aperçu ou de son erreur.
+  - Après avoir rejoint, `/campagnes/:campaignId` affiche pour l'instant `GameMasterView` à tout le monde : la page d'une campagne vue par un joueur reste à écrire.
 - **`/vue-joueurs/:campaignId#<jeton>`** : `usePlayerDisplay` capture le jeton **une seule fois**, en mémoire, puis le retire de l'adresse par une navigation React Router qui remplace l'entrée d'historique. Ni l'adresse affichée, ni l'état du routeur, ni l'historique ne contiennent plus le jeton. Il n'est jamais écrit dans `localStorage`, `sessionStorage` ni la console. Les repositories de scène et de jets publics chargent leurs données avec ce jeton, sans cookie du MJ. Sans jeton ou identifiant de campagne, la page explique d'ouvrir la vue depuis l'écran du MJ.
 - `usePlayerScene` transforme le brouillard binaire de la carte party en cases visibles, explorées ou masquées, puis ne présente que les pions autorisés sur ces cases. `usePlayerRolls` ne conserve que les jets publics parmi les cinq plus récents. `PlayerDisplayView` affiche la carte et les jets en lecture seule et fournit aussi une liste accessible des pions et de leurs coordonnées.
 
@@ -222,6 +228,7 @@ import styles from './LoginView.module.css';
 - **Une mutation** (TanStack Query, `useMutation`) sert aux actions qui changent des données, comme la connexion : `useLogin` l'utilise, expose `isSubmitting` (son `isPending`) et invalide la session (`currentUserQueryKey`) après une connexion réussie. Une mutation n'est jamais réessayée d'elle-même.
 - **La connexion** traduit les erreurs ainsi : 400 → un message sous chaque champ ; 401 → un seul message, « Adresse e-mail ou mot de passe incorrect. », qui ne dit pas lequel est faux (le contrat interdit de révéler si l'adresse existe) ; 429 → « Trop de tentatives, réessayez plus tard. » ; autre cas → « Connexion impossible pour le moment. Réessayez. ».
 - **Le focus après un envoi en erreur** (WCAG 3.3.1) : le ViewModel décide **où** il va, la View le **déplace**, puisque c'est elle qui tient les éléments. `useLogin` expose `focusRequest` : `{ target: 'email' | 'password' | 'form' }`, le premier champ en erreur, sinon le message du formulaire (`role="alert"`, `tabIndex={-1}`). C'est un nouvel objet à chaque échec et le même objet entre deux échecs : l'effet de la View (`[focusRequest]` en dépendance) ne reprend donc jamais le focus pendant que l'utilisateur tape. Les prochains formulaires suivent le même modèle.
+- **Rejoindre une campagne** traduit les erreurs ainsi. À la vérification : 400 → « Ce code n'a pas le bon format… », sous le champ, avec le format attendu et un exemple ; 404 → « Ce code est inconnu ou a expiré. Demande un nouveau lien à ton MJ. », sous le champ ; 429 → le message des tentatives ; autre cas → « Vérification impossible pour le moment. Réessaie. ». En rejoignant, l'aperçu reste affiché avec un message pour tout l'écran : 409 → « Tu fais déjà partie de cette campagne. », 404 → le message du code inconnu (le MJ a pu renouveler le code entre-temps), 429 → le message des tentatives, autre cas → « Impossible de rejoindre la campagne pour le moment. Réessaie. ». `useJoinCampaign` expose aussi `focusRequest` : le champ pour une erreur de code, sinon le message de l'écran.
 - **Les fonctions communes aux formulaires** sont dans `viewModels/formErrors.ts`, pour ne pas les recopier d'un écran à l'autre. Chaque ViewModel donne la liste de ses champs, dans l'ordre de l'écran (`const LOGIN_FIELDS = ['email', 'password'] as const`), et ses propres messages (`{ fallback, byStatus: { 401: … } }`) : `fieldErrorsFrom` lit les erreurs de champ d'un 400 ou d'un 409, `formErrorFrom` choisit le message du formulaire (rien si les erreurs sont sous les champs, puis le message de l'écran, puis celui du 429, puis le message par défaut), `useFocusRequest` donne la demande de focus. `viewModels/returnTo.ts` (`getSafeReturnTo`) n'accepte qu'une adresse de l'application comme page où revenir : un lien piégé ne peut pas rediriger vers un autre site (redirection ouverte, OWASP).
 - Une erreur de champ (`FieldError`) est traduite par `describeFieldError`, à partir de son code et de ses paramètres, puis passée au champ par sa prop `error` (voir [composants.md](composants.md#les-messages-derreur)).
 - TanStack Query réessaie deux fois une erreur réseau ou serveur, mais jamais une erreur 4xx, qui ne se réglerait pas en réessayant (`src/app/queryClient.ts`).
@@ -233,6 +240,7 @@ import styles from './LoginView.module.css';
 - Un titre d'onglet par page (WCAG 2.4.2), et le focus sur le `h1` après chaque navigation, sauf au premier chargement (WCAG 2.4.3).
 - Une région `role="status"` **toujours présente** dans le `main` annonce les chargements : les lecteurs d'écran n'annoncent pas toujours une région ajoutée avec son texte.
 - Une erreur est affichée dans un `role="alert"`.
+- **Un écran à étapes** (« Rejoindre une campagne ») déplace le focus au changement d'étape, sur le titre de la nouvelle étape (`h2` en `tabIndex={-1}`), ou sur le champ en revenant en arrière, et annonce le changement dans sa région `role="status"`. Le focus ne bouge pas à l'ouverture de l'écran, où c'est le `h1` qui le reçoit après une navigation.
 - Le bouton « Réessayer » reste focalisable pendant la tentative (`aria-disabled` plutôt que `disabled`) ; après une tentative réussie, le focus va sur le titre de la page.
 
 Ces conventions sont vérifiées par les tests des Views et des routes (`routes.test.tsx`, `documentTitle.test.tsx`). `accessibility.test.tsx` passe axe sur **chaque route**, dans les deux palettes, et vérifie l'ordre de tabulation : une nouvelle route s'ajoute à sa liste `ROUTES`. Les résultats et les vérifications manuelles sont dans [docs/accessibilite/](../accessibilite/README.md).

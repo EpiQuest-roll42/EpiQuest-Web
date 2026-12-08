@@ -68,6 +68,11 @@ export default defineConfig([
   {
     files: ['**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
+    rules: {
+      // L'équipe écrit l'apostrophe droite échappée (d\'invitation) partout, y compris dans les
+      // expressions régulières des tests, où l'échappement est sans effet mais sans danger.
+      'no-useless-escape': ['error', { allowRegexCharacters: ["'"] }],
+    },
   },
 
   prettierConfig,

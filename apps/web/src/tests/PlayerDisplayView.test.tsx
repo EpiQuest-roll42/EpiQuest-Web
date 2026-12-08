@@ -293,7 +293,7 @@ describe('PlayerDisplayView', () => {
     });
 
     expect(
-      await screen.findByText(/Ouvrez la vue depuis l’écran du maître du jeu/),
+      await screen.findByText(/Ouvrez la vue depuis l\'écran du maître du jeu/),
     ).toBeInTheDocument();
     expect(getScene).not.toHaveBeenCalled();
     expect(listLatestPublicRolls).not.toHaveBeenCalled();
