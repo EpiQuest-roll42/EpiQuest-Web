@@ -3,6 +3,7 @@ import { Check, Circle } from 'lucide-react';
 import { Button } from '../components/Button';
 import { TextField } from '../components/TextField';
 import { useRegister } from '../viewModels/useRegister';
+import { USERNAME_HELP } from '../viewModels/usernameRules';
 import styles from './RegisterView.module.css';
 
 const STRENGTH_SEGMENTS = [1, 2, 3, 4] as const;
@@ -77,7 +78,7 @@ export function RegisterView() {
           value={username}
           onChange={setUsername}
           autoComplete="username"
-          help="3 à 20 caractères : lettres sans accent, chiffres et _."
+          help={USERNAME_HELP}
           error={usernameError}
         />
 
