@@ -61,6 +61,11 @@ export function AppLayout() {
                 Rejoindre une campagne
               </NavLink>
             </li>
+            <li>
+              <NavLink to="/profil" className={styles.navLink}>
+                Profil
+              </NavLink>
+            </li>
           </ul>
         </nav>
 
