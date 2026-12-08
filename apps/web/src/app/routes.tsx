@@ -11,6 +11,7 @@ import type { RouteHandle } from './RouteHandle';
 import { CampaignListView } from '../views/CampaignListView';
 import { LoginView } from '../views/LoginView';
 import { NotFoundView } from '../views/NotFoundView';
+import { ProfileView } from '../views/ProfileView';
 import { RegisterView } from '../views/RegisterView';
 
 export const appRoutes: RouteObject[] = [
@@ -71,6 +72,15 @@ export const appRoutes: RouteObject[] = [
                   </RequireAuthentication>
                 ),
                 handle: { title: 'Rejoindre une campagne' } satisfies RouteHandle,
+              },
+              {
+                path: 'profil',
+                element: (
+                  <RequireAuthentication>
+                    <ProfileView />
+                  </RequireAuthentication>
+                ),
+                handle: { title: 'Profil' } satisfies RouteHandle,
               },
               {
                 path: '*',

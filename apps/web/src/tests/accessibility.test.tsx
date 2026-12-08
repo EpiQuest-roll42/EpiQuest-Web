@@ -15,6 +15,7 @@ const ROUTES = [
     anonymous: false,
   },
   { path: '/rejoindre#7KQ2M-9XMAT', heading: 'Rejoindre une campagne', anonymous: false },
+  { path: '/profil', heading: 'Profil', anonymous: false },
   { path: '/vue-joueurs', heading: 'Vue joueurs', anonymous: false },
   {
     path: '/vue-joueurs/00000000-0000-4000-8000-000000000011',

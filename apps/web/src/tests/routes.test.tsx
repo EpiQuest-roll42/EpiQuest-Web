@@ -15,7 +15,10 @@ import { createMockDisplaySessionRepository } from '../models/repositories/mockD
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
-import { createSignedOutMockUserState } from '../models/repositories/mockUserState';
+import {
+  createMockUserState,
+  createSignedOutMockUserState,
+} from '../models/repositories/mockUserState';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 import type { ThemePreference } from '../models/preferences/themePreferenceStorage';
 import type { CurrentUser } from '../models/api/schema';
@@ -47,6 +50,7 @@ afterEach(() => {
 function createRepositories(
   session = createMockSessionRepository(),
   auth = createMockAuthRepository(),
+  users = createMockUserRepository(),
 ): Repositories {
   return {
     auth,
@@ -54,7 +58,7 @@ function createRepositories(
     displaySessions: createMockDisplaySessionRepository(),
     playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
-    users: createMockUserRepository(),
+    users,
     session,
   };
 }
@@ -72,6 +76,7 @@ function renderRoutes(
   options: {
     session?: Repositories['session'];
     auth?: Repositories['auth'];
+    users?: Repositories['users'];
     themePreferenceStorage?: ReturnType<typeof createThemePreferenceStorage>;
     initialThemePreference?: ThemePreference | null;
   } = {},
@@ -92,7 +97,9 @@ function renderRoutes(
         storage={themePreferenceStorage}
         initialPreference={initialPreference}
       >
-        <RepositoriesProvider repositories={createRepositories(options.session, options.auth)}>
+        <RepositoriesProvider
+          repositories={createRepositories(options.session, options.auth, options.users)}
+        >
           <RouterProvider router={router} />
         </RepositoriesProvider>
       </ThemePreferenceStorageProvider>
@@ -108,6 +115,7 @@ describe('appRoutes', () => {
     ['/campagnes', 'Mes campagnes', 'authenticated'],
     ['/campagnes/00000000-0000-4000-8000-000000000001', 'Campagne', 'authenticated'],
     ['/rejoindre', 'Rejoindre une campagne', 'authenticated'],
+    ['/profil', 'Profil', 'authenticated'],
     ['/vue-joueurs', 'Vue joueurs', 'anonymous'],
     ['/vue-joueurs/00000000-0000-4000-8000-000000000011', 'Vue joueurs', 'anonymous'],
     ['/adresse-inconnue', 'Page introuvable', 'authenticated'],
@@ -427,6 +435,27 @@ describe('appRoutes', () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(campaignPath(MOCK_DEMO_IDS.joinableCampaign)),
     );
+    router.dispose();
+  });
+
+  it('changes the username with the keyboard only, announces it and shows it at once', async () => {
+    const user = userEvent.setup();
+    const state = createMockUserState();
+    const { router } = renderRoutes('/profil', {
+      session: createMockSessionRepository(undefined, state),
+      users: createMockUserRepository(state),
+    });
+    const field = await screen.findByRole('textbox', { name: /Pseudo/ });
+
+    for (let presses = 0; presses < 15 && document.activeElement !== field; presses += 1) {
+      await user.tab();
+    }
+    expect(document.activeElement).toBe(field);
+    await user.keyboard('{Backspace>30/}NouveauPseudo{Enter}');
+
+    expect(await screen.findByText('Pseudo enregistré.')).toHaveAttribute('role', 'status');
+    expect(screen.getAllByRole('definition')[0]).toHaveTextContent('NouveauPseudo');
+    expect(field).toHaveValue('NouveauPseudo');
     router.dispose();
   });
 
