@@ -12,6 +12,7 @@ import { createMockPlayerRollRepository } from '../models/repositories/mockPlaye
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import type { AuthRepository } from '../models/repositories/AuthRepository';
 import type { Repositories } from '../models/repositories/Repositories';
+import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import {
   INVALID_CREDENTIALS_MESSAGE,
   LOGIN_FAILED_MESSAGE,
@@ -65,6 +66,7 @@ function renderLogin(
     displaySessions: createMockDisplaySessionRepository(),
     playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
+    users: createMockUserRepository(),
     ...createAccount(login),
   };
   const visited: string[] = [];

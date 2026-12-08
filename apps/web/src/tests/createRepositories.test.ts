@@ -49,6 +49,18 @@ describe('createRepositories environment defaults', () => {
     });
     vi.useRealTimers();
   });
+
+  it('shares one user state between the user repository and the session, so a new username is the session one', async () => {
+    vi.stubEnv('DEV', true);
+    vi.stubEnv('VITE_API_MODE', 'mock');
+
+    const repositories = await createRepositories();
+    await repositories.users.updateCurrentUser({ username: 'NouveauPseudo' });
+
+    await expect(repositories.session.getCurrentUser()).resolves.toMatchObject({
+      username: 'NouveauPseudo',
+    });
+  });
 });
 
 describe('createRepositories mode selection', () => {

@@ -12,6 +12,7 @@ import { createMockPlayerRollRepository } from '../models/repositories/mockPlaye
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { Repositories } from '../models/repositories/Repositories';
+import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import { createMemoryStorage } from './storageFixtures';
 
 export function renderRoute(
@@ -38,6 +39,7 @@ export function renderRoute(
     displaySessions: displaySessions ?? createMockDisplaySessionRepository(),
     playerRolls: playerRolls ?? createMockPlayerRollRepository(),
     playerScenes: playerScenes ?? createMockPlayerSceneRepository(),
+    users: createMockUserRepository(),
     session: session ?? createMockSessionRepository(),
   };
   const view = render(

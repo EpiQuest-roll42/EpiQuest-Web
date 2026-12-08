@@ -20,6 +20,7 @@ import { createThemePreferenceStorage } from '../models/preferences/themePrefere
 import type { ThemePreference } from '../models/preferences/themePreferenceStorage';
 import type { CurrentUser } from '../models/api/schema';
 import type { Repositories } from '../models/repositories/Repositories';
+import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import { RepositoriesProvider } from '../app/RepositoriesProvider';
 import { initializeThemePreference } from '../app/themePreferenceDom';
 import { ThemePreferenceStorageProvider } from '../app/ThemePreferenceStorageProvider';
@@ -53,6 +54,7 @@ function createRepositories(
     displaySessions: createMockDisplaySessionRepository(),
     playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
+    users: createMockUserRepository(),
     session,
   };
 }

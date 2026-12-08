@@ -17,6 +17,7 @@ import { createMockDisplaySessionRepository } from '../models/repositories/mockD
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
+import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 
 function renderWithRepositories(ui: ReactNode) {
@@ -32,6 +33,7 @@ function renderWithRepositories(ui: ReactNode) {
           displaySessions: createMockDisplaySessionRepository(),
           playerRolls: createMockPlayerRollRepository(),
           playerScenes: createMockPlayerSceneRepository(),
+          users: createMockUserRepository(),
           session: createMockSessionRepository(),
         }}
       >

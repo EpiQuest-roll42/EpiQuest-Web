@@ -4,6 +4,7 @@ import type { DisplaySessionRepository } from './DisplaySessionRepository';
 import type { PlayerSceneRepository } from './PlayerSceneRepository';
 import type { PlayerRollRepository } from './PlayerRollRepository';
 import type { SessionRepository } from './SessionRepository';
+import type { UserRepository } from './UserRepository';
 
 export interface Repositories {
   auth: AuthRepository;
@@ -12,4 +13,5 @@ export interface Repositories {
   playerScenes: PlayerSceneRepository;
   playerRolls: PlayerRollRepository;
   session: SessionRepository;
+  users: UserRepository;
 }

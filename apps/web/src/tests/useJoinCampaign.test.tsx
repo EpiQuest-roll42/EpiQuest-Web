@@ -13,6 +13,7 @@ import { createMockDisplaySessionRepository } from '../models/repositories/mockD
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
+import { createMockUserRepository } from '../models/repositories/mockUserRepository';
 import { TOO_MANY_ATTEMPTS_MESSAGE } from '../viewModels/formErrors';
 import {
   ALREADY_MEMBER_MESSAGE,
@@ -71,6 +72,7 @@ function renderJoinCampaign({
     displaySessions: createMockDisplaySessionRepository(),
     playerRolls: createMockPlayerRollRepository(),
     playerScenes: createMockPlayerSceneRepository(),
+    users: createMockUserRepository(),
     session: createMockSessionRepository(),
   };
   const visited: string[] = [];
