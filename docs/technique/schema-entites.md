@@ -133,18 +133,22 @@ CC BY 4.0.
   grille ; une case mesure 1,5 m.
 - Un pion représente soit un personnage, soit une créature. Un pion de créature lie une instance de
   monstre à une position et à un état de partie ; il ne modifie pas le bloc SRD du monstre.
-- Une rencontre appartient à une campagne et peut cibler une carte. Elle contient une ou plusieurs
-  entrées de créature avec un monstre SRD, une quantité (1 à 20) et, éventuellement, des cases de
-  placement. La difficulté est calculée, pas saisie comme donnée faisant autorité.
+- Une rencontre appartient à une campagne et peut cibler une carte de cette même campagne. Ses
+  entrées de créature référencent les monstres SRD ; `count` vaut de 1 à 20 et, si des cases de
+  placement sont fournies, leur nombre correspond à `count`. `partyLevels` peut fixer le groupe pour
+  le calcul ; à `null`, les personnages actifs de la campagne sont utilisés. La difficulté est
+  calculée, pas saisie comme donnée faisant autorité.
 - Le brouillard et la visibilité déterminent ce qui est sérialisé pour chaque lecteur. Une zone
   cachée ne doit pas être envoyée puis masquée par l'interface.
 
 ### Combats et jets
 
 - Un combat appartient à une campagne, se déroule sur une carte et peut être associé à une séance.
-  Il contient des combattants ordonnés par initiative ; chaque combattant correspond à un pion.
+  Il contient des combattants ordonnés par initiative ; chaque combattant référence un pion, qui
+  permet de retrouver son personnage ou son monstre. Une campagne ne peut avoir qu'un combat actif.
 - Les effets en cours sont portés par le personnage ou le pion, pas par le combattant. Leur durée,
-  leur source et leur visibilité sont conservées avec l'effet.
+  leur source et leur visibilité sont conservées avec l'effet ; ils peuvent survivre à la fin du
+  combat.
 - Un jet officiel est calculé par le serveur. Il conserve son expression, son résultat, son contexte,
   son lanceur et sa visibilité. Il peut référencer une campagne, un personnage et une séance.
 - Un jet personnel, hors campagne, n'est pas enregistré : son identifiant est nul. Les jets `private`
@@ -162,6 +166,8 @@ modèle, pas une préférence d'affichage.
 - La carte a des vues `gm` et `party`. La vue joueurs exclut le calque MJ, les créatures cachées,
   les liens vers les monstres, les PV exacts des créatures et les identifiants qui révéleraient des
   éléments cachés.
+- Les rencontres sont réservées au MJ. Les joueurs découvrent le combat via la scène et une
+  projection d'initiative distincte, jamais en recevant `CombatGm`.
 - Les joueurs ne reçoivent qu'un état qualitatif de santé d'une créature (`unharmed`, `wounded`,
   `down`), jamais ses PV exacts. Les jets, effets, documents et événements suivent la même règle.
 - Les vues et événements joueurs sont produits côté serveur avec des schémas distincts ; ne jamais
@@ -262,6 +268,63 @@ cachés ne sont pas envoyés pour être masqués par le client.
   manuelles et les gabarits privés sont réservés au MJ.
 - Les mêmes règles de projection s'appliquent aux événements WebSocket de carte ; voir
   [ADR 0010](../ADR/0010-evenements-temps-reel.md).
+
+### Rencontres et combats
+
+#### Rencontre préparée
+
+- **Rencontre (`Encounter`)** : `id`, `name` (1–60 caractères), `mapId` facultatif, `creatures`,
+  `partyLevels` facultatif, `difficulty` calculée et `placedAt` nullable. Elle appartient à une
+  campagne et n'est visible que du MJ.
+- **Entrée (`EncounterCreature`)** : `monster` (référence SRD), `count` (1–20), `displayName`
+  facultatif, `hidden` et `cells` nullable. Si `cells` est fourni, il contient exactement une case
+  par créature de `count`. La création accepte jusqu'à 50 entrées ; `partyLevels` accepte jusqu'à
+  10 niveaux entre 1 et 20.
+- `mapId` doit désigner une carte de la même campagne, sinon le serveur répond 404. `partyLevels`
+  nul signifie que les niveaux des personnages actifs de la campagne servent au calcul.
+- **Difficulté (`EncounterDifficulty`)** : résultat en lecture seule avec `rating`, `totalXp`,
+  `adjustedXp`, `thresholds` et `partySize`. Les seuils de difficulté sont produits par le moteur,
+  pas saisis comme résultat d'autorité.
+- Le placement de la préparation sur une carte crée des pions (`PlacedEncounter.tokens`). Une
+  entrée de rencontre reste la préparation ; ses pions portent ensuite les positions, PV courants,
+  effets et masquage propres aux instances.
+
+#### Combat en cours
+
+- **Combat (`CombatGm`)** : `id`, `campaignId`, `mapId`, `sessionId` nullable, `status` (`active` ou
+  `ended`), `round` (à partir de 1), `currentTurn` nullable et `combatants` dans l'ordre d'initiative.
+  Une campagne ne peut avoir qu'un combat actif.
+- **Combattant (`CombatantGm`)** : `id`, `tokenId`, `kind` (`character` ou `creature`), `initiative`,
+  `initiativeRollId` nullable, `hidden`, `seenByParty`, `concentration`, `reactionUsed` et `removed`.
+  `currentTurn` référence un identifiant de combattant ; le combattant référence un pion. Le lien
+  vers le personnage ou le monstre passe donc par `Token`, pas par une relation directe du combattant.
+- `hidden` est repris du pion ; `seenByParty` mémorise si une créature a déjà été vue pendant le
+  combat. `removed` conserve le combattant dans les données MJ et le journal, mais le retire de
+  l'initiative joueurs.
+- Au démarrage, `tokenIds` peut sélectionner les pions (maximum 100). S'il est absent, tous les
+  pions du calque `tokens` entrent dans le combat, y compris les créatures cachées ; les pions du
+  calque `gm` n'y entrent jamais. L'initiative manquante est lancée par le serveur. Il n'y a qu'un
+  combat actif par campagne.
+- L'initiative d'un personnage peut référencer son jet avec `initiativeRollId`. La concentration
+  référence une source SRD et les identifiants des effets concernés. Les effets actifs restent
+  attachés au personnage ou au pion et peuvent survivre à la fin du combat.
+- Une résolution d'action référence `combatId`, le combattant acteur (ou nul pour une action
+  manuelle du MJ), sa source, ses cibles, ses jets et ses horodatages. Ses états sont `pending`,
+  `applied`, `cancelled` ou `undone` ; les actions ne remplacent pas le modèle du monstre ou du sort.
+
+#### Projection du combat
+
+- `CombatGm` est réservé au MJ. Les joueurs reçoivent la scène (`ScenePartyView`) : carte active,
+  round, initiative filtrée et tour courant ; le score d'initiative n'est jamais fourni.
+- Une entrée joueur de personnage donne `tokenId`, `characterId`, `name` et ses PV. Une entrée de
+  créature ne paraît qu'après avoir été vue et ne donne que `tokenId`, `displayName` et
+  `healthState`. Hors du champ de vision, c'est le dernier état connu ; pendant le tour d'une
+  créature cachée, `currentTurn` vaut `null`.
+- Une action proposée reste « en attente du MJ » pour le joueur qui l'a proposée, sans jets ni
+  cibles. Une action appliquée utilise `ActionResolutionParty` : seules les cibles visibles sont
+  incluses ; la CA, le DD, les PV exacts et les cibles cachées des créatures ne le sont pas.
+- Les événements de combat suivent les mêmes projections distinctes MJ/joueurs que les routes REST
+  ([ADR 0010](../ADR/0010-evenements-temps-reel.md)).
 
 Les détails des champs imbriqués et leurs contraintes de validation sont documentés dans le contrat
 OpenAPI. Pour le stockage, les clés étrangères, les index et les règles de suppression en cascade
