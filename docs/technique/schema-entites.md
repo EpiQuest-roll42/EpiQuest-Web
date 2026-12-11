@@ -1,0 +1,162 @@
+# Schéma des entités
+
+Ce document présente le modèle conceptuel de Lanterne, ses relations, ses contraintes métier et les
+champs principaux. Il complète le sujet [`EpiQuest_FR.pdf`](../EpiQuest_FR.pdf).
+
+Ce schéma **n'est pas le schéma SQL final** : l'API et ses migrations TypeORM sont prévues en P2.
+Les noms et formes des données échangées sont ceux de [`openapi.yaml`](../../packages/api-contract/openapi.yaml),
+qui reste la référence en cas d'écart. Les champs imbriqués (effets, caractéristiques, géométrie,
+actions) sont définis en détail dans le contrat et, pour les règles, dans le [format des règles](format-des-regles.md).
+
+## Diagramme conceptuel
+
+```mermaid
+erDiagram
+    USER ||--o{ CAMPAIGN_MEMBER : "participe"
+    CAMPAIGN ||--o{ CAMPAIGN_MEMBER : "regroupe"
+    USER ||--o{ CHARACTER : "possede"
+    CAMPAIGN o|--o{ CHARACTER : "contexte optionnel"
+    CHARACTER o|--o| CAMPAIGN_MEMBER : "personnage choisi"
+
+    SPECIES o|--o{ CHARACTER : "choisie"
+    CHARACTER_CLASS o|--o{ CHARACTER : "choisie"
+    CHARACTER_CLASS }o--o{ SPELL : "peut lancer"
+    CHARACTER ||--o{ INVENTORY_ENTRY : "possede"
+    ITEM o|--o{ INVENTORY_ENTRY : "reference SRD"
+
+    CAMPAIGN ||--o{ MAP : "contient"
+    MAP ||--o{ TOKEN : "positionne"
+    CHARACTER o|--o{ TOKEN : "pion de personnage"
+    MONSTER o|--o{ TOKEN : "modele de creature"
+
+    CAMPAIGN ||--o{ ENCOUNTER : "prepare"
+    MAP o|--o{ ENCOUNTER : "carte cible"
+    ENCOUNTER ||--o{ ENCOUNTER_CREATURE : "composee de"
+    MONSTER ||--o{ ENCOUNTER_CREATURE : "modele SRD"
+
+    CAMPAIGN ||--o{ SESSION : "organise"
+    CAMPAIGN ||--o{ COMBAT : "contient"
+    MAP ||--o{ COMBAT : "se deroule sur"
+    SESSION o|--o{ COMBAT : "session optionnelle"
+    COMBAT ||--o{ COMBATANT : "ordonne"
+    TOKEN ||--o{ COMBATANT : "represente"
+
+    USER ||--o{ ROLL : "lance"
+    CHARACTER o|--o{ ROLL : "contexte optionnel"
+    CAMPAIGN o|--o{ ROLL : "contexte optionnel"
+    SESSION o|--o{ ROLL : "contexte optionnel"
+```
+
+Le diagramme montre les liens conceptuels, pas les clés étrangères ni la stratégie de stockage
+choisie. `CAMPAIGN_MEMBER`, `INVENTORY_ENTRY` et `ENCOUNTER_CREATURE` sont des associations porteuses
+de données. Les données SRD (`SPECIES`, `CHARACTER_CLASS`, `SPELL`, `ITEM`, `MONSTER`) sont un
+catalogue en lecture seule, partagé entre campagnes ; elles ne sont pas créées par les joueurs.
+
+Le calque est un concept porté par les éléments de carte, et non une entité autonome dans le contrat :
+les décors ont un calque `decor` ou `gm`, les pions `tokens` ou `gm`. Le calque MJ n'est jamais
+transmis à la vue joueurs.
+
+## Relations et contraintes
+
+### Identités, campagnes et personnages
+
+- Une campagne regroupe des membres via `CAMPAIGN_MEMBER`. La paire `(campaignId, userId)` est unique.
+- Chaque membre a un rôle `gm` ou `player`. Une campagne a un MJ ; seul le MJ peut gérer les
+  invitations et les ressources privées de la campagne.
+- Un membre joueur peut associer au plus un personnage à cette campagne. Le personnage choisi doit
+  appartenir à ce membre et être associé à la même campagne. Le MJ n'a pas de personnage joueur
+  associé par défaut.
+- Un personnage a un propriétaire unique. Il peut être créé hors campagne ; `campaign` est alors
+  nul. Il peut être en brouillon (`draft`) pendant sa création ou actif (`active`).
+- L'espèce, la classe, la sous-classe et l'historique sont des références au catalogue de règles.
+  Les choix requis peuvent être absents tant que le personnage est en brouillon.
+- Le nom d'utilisateur fait de 3 à 20 caractères (`A-Z`, `a-z`, chiffres et `_`) et son unicité est
+  insensible à la casse. Les mots de passe ne sont jamais stockés en clair ni exposés par l'API.
+- Un code d'invitation est unique, aléatoire et réservé au MJ. Il n'est pas inclus dans la vue joueur.
+
+### Règles SRD et inventaire
+
+- Les identifiants des données SRD sont des `RuleId`, distincts des UUID des ressources utilisateur.
+  Une référence `RuleRef` contient l'identifiant et le nom affiché, pas une copie de la règle.
+- Une classe peut référencer plusieurs sorts et un sort peut être associé à plusieurs classes.
+- Un objet d'inventaire référence un objet SRD ou, pour une entrée personnalisée, un nom saisi.
+  La quantité est au moins 1 ; poids et distances sont exprimés en kg et en mètres.
+- Un objet SRD possède exactement une catégorie : arme, armure, équipement, outil, paquetage ou
+  objet magique. Les champs spécifiques dépendent de cette catégorie.
+- Les données de règles sont limitées au SRD 5.1 sous CC BY 4.0 et sont décrites en données
+  structurées, jamais par une logique spéciale liée au nom d'un sort ou d'un monstre. Voir
+  [ADR 0005](../ADR/0005-source-srd.md) et le [format des règles](format-des-regles.md).
+
+### Cartes, pions et rencontres
+
+- Une carte appartient à une campagne. Les coordonnées des éléments sont dans les limites de sa
+  grille ; une case mesure 1,5 m.
+- Un pion représente soit un personnage, soit une créature. Un pion de créature lie une instance de
+  monstre à une position et à un état de partie ; il ne modifie pas le bloc SRD du monstre.
+- Une rencontre appartient à une campagne et peut cibler une carte. Elle contient une ou plusieurs
+  entrées de créature avec un monstre SRD, une quantité (1 à 20) et, éventuellement, des cases de
+  placement. La difficulté est calculée, pas saisie comme donnée faisant autorité.
+- Le brouillard et la visibilité déterminent ce qui est sérialisé pour chaque lecteur. Une zone
+  cachée ne doit pas être envoyée puis masquée par l'interface.
+
+### Combats et jets
+
+- Un combat appartient à une campagne, se déroule sur une carte et peut être associé à une séance.
+  Il contient des combattants ordonnés par initiative ; chaque combattant correspond à un pion.
+- Les effets en cours sont portés par le personnage ou le pion, pas par le combattant. Leur durée,
+  leur source et leur visibilité sont conservées avec l'effet.
+- Un jet officiel est calculé par le serveur. Il conserve son expression, son résultat, son contexte,
+  son lanceur et sa visibilité. Il peut référencer une campagne, un personnage et une séance.
+- Un jet personnel, hors campagne, n'est pas enregistré : son identifiant est nul. Les jets `private`
+  et `hidden` ne sont pas envoyés aux autres joueurs ; aucun identifiant séquentiel ne doit révéler
+  l'existence de jets cachés.
+
+### Projection par lecteur
+
+Les formes de réponse ne sont pas interchangeables : elles sont une contrainte de sécurité du
+modèle, pas une préférence d'affichage.
+
+- Les fiches de personnage ont des vues `owner`, `gm` et `party`. Les notes du joueur existent
+  uniquement dans la vue `owner` ; la vue `party` ne reçoit que l'identité, les PV et les états
+  visibles.
+- La carte a des vues `gm` et `party`. La vue joueurs exclut le calque MJ, les créatures cachées,
+  les liens vers les monstres, les PV exacts des créatures et les identifiants qui révéleraient des
+  éléments cachés.
+- Les joueurs ne reçoivent qu'un état qualitatif de santé d'une créature (`unharmed`, `wounded`,
+  `down`), jamais ses PV exacts. Les jets, effets, documents et événements suivent la même règle.
+- Les vues et événements joueurs sont produits côté serveur avec des schémas distincts ; ne jamais
+  envoyer un objet complet en comptant sur le client pour en retirer les champs privés. Voir
+  [ADR 0008](../ADR/0008-contrat-api.md) et [ADR 0010](../ADR/0010-evenements-temps-reel.md).
+
+## Dictionnaire des champs
+
+Les champs ci-dessous décrivent les données du domaine et leurs références conceptuelles. Les champs
+marqués « calculé » sont produits par le serveur ou déduits du contexte. `id` désigne un UUID pour
+les ressources de campagne et un `RuleId` pour les données du catalogue SRD.
+
+| Entité                                         | Champs et signification                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Utilisateur (`USER`)**                       | `id` : identifiant ; `username` : nom public unique ; `email` : adresse de connexion ; `passwordHash` : empreinte sécurisée, jamais renvoyée par l'API ; `createdAt` : date de création. La vue publique n'expose que `id` et `username`.                                                                                                                                                                                                                                                                                                                          |
+| **Campagne (`CAMPAIGN`)**                      | `id` ; `name` (3–60 caractères) ; `description` (facultative, 2 000 caractères max.) ; `createdAt`, `updatedAt`. `gm`, `playerCount` et `myRole` sont des données de réponse calculées selon le lecteur, pas nécessairement des colonnes.                                                                                                                                                                                                                                                                                                                          |
+| **Membre (`CAMPAIGN_MEMBER`)**                 | `campaignId`, `userId` : références composant la clé logique unique ; `role` : `gm` ou `player` ; `characterId` : personnage choisi, facultatif ; `joinedAt` : date d'arrivée.                                                                                                                                                                                                                                                                                                                                                                                     |
+| **Invitation (`INVITATION`)**                  | `campaignId` ; `code` : code aléatoire au format `XXXXX-XXXXX` ; `createdAt` ; `url` : lien de partage construit par le serveur. L'API ne l'inclut que dans la vue MJ.                                                                                                                                                                                                                                                                                                                                                                                             |
+| **Personnage (`CHARACTER`)**                   | `id`, `name`, `status`, `level`, `owner`, `campaign` ; `species`, `class`, `subclass`, `background` ; `abilities`, `proficiencyBonus`, `armorClass`, `initiative`, `speed`, `passivePerception` ; `hitPoints`, `hitDice`, `deathSaves`, `savingThrows`, `skills`, `proficiencies` ; `features`, `spellcasting`, `inventory`, `currency`, `carryWeight`, `effects` ; `creation`, `rulesetVersion`, `createdAt`, `updatedAt`. Les statistiques dérivées sont calculées côté serveur. Les notes personnelles sont un champ distinct de la vue propriétaire seulement. |
+| **Espèce (`SPECIES`)**                         | `id`, `name`, `family`, `size`, `speedMeters`, `abilityBonuses`, `traits`, `languages`, `choiceGroups`.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Classe (`CHARACTER_CLASS`)**                 | `id`, `name`, `hitDie`, `primaryAbilities`, `savingThrows`, `proficiencies`, `choiceGroups`, `spellcasting`, `levels`, `subclasses`. Les progressions et capacités sont des données structurées du SRD.                                                                                                                                                                                                                                                                                                                                                            |
+| **Sort (`SPELL`)**                             | `id`, `name`, `level`, `school`, `components`, `ritual`, `classes`, `actions`, `automation`, `description`. `level = 0` désigne un sort mineur.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| **Objet (`ITEM`)**                             | Champs communs : `id`, `name`, `costCp`, `weightKg`, `description`, `category`. Le type discriminant précise les champs d'arme, armure, équipement, outil, paquetage ou objet magique.                                                                                                                                                                                                                                                                                                                                                                             |
+| **Entrée d'inventaire (`INVENTORY_ENTRY`)**    | `id`, `characterId`, `item` facultatif, `customName` facultatif, `quantity`, `equipped`, `weight`. Une entrée décrit un objet SRD ou un objet personnalisé, pas les deux.                                                                                                                                                                                                                                                                                                                                                                                          |
+| **Monstre (`MONSTER`)**                        | `id`, `name`, `size`, `type`, `challengeRating`, `xp`, `armorClass`, `hitPointsAverage` ; puis `subtype`, `alignment`, `armorClassSource`, `hitDice`, `speeds`, `abilities`, `savingThrows`, `skills`, `damageVulnerabilities`, `damageResistances`, `damageImmunities`, `conditionImmunities`, `senses`, `languages`, `proficiencyBonus`, `traits`, `actions`, `multiattack`, `reactions`, `legendary`, `spellcasting`, `automation`, `description`. Les valeurs du bloc de statistiques sont fixes.                                                              |
+| **Carte (`MAP`)**                              | `id`, `campaignId`, `name`, `grid`, `background`, `walls`, `doors`, `areas`, `decor`, `tokens`, `fog`, `templates`, `autoReveal`, `revealAll`, `geometryVersion` ; le résumé de carte inclut aussi `active` et `updatedAt`. Les éléments sont filtrés selon la vue `gm` ou `party`.                                                                                                                                                                                                                                                                                |
+| **Calque (`MAP_LAYER`)**                       | Concept représenté par une valeur d'énumération sur les éléments de carte, pas une table autonome : `decor`/`gm` pour les décors et `tokens`/`gm` pour les pions. `gm` indique une donnée réservée au MJ.                                                                                                                                                                                                                                                                                                                                                          |
+| **Pion (`TOKEN`)**                             | `id`, `mapId`, `kind`, `cell`, `layer` ; le pion personnage référence `characterId`. Le pion créature référence `monster`, et porte `displayName`, `hitPoints`, `effects`, `hidden`. Ces derniers champs MJ sont absents de la projection joueur, qui a `healthState` et les seuls effets visibles.                                                                                                                                                                                                                                                                |
+| **Rencontre (`ENCOUNTER`)**                    | `id`, `campaignId`, `name`, `mapId` facultatif, `creatures`, `partyLevels` facultatif, `difficulty` calculée, `placedAt` facultatif. Chaque entrée de `creatures` contient `monster`, `count`, `displayName`, `hidden` et `cells` facultatif.                                                                                                                                                                                                                                                                                                                      |
+| **Entrée de rencontre (`ENCOUNTER_CREATURE`)** | `monster`, `count` (1–20), `displayName` facultatif, `hidden`, `cells` facultatif. C'est une ligne de préparation, pas un pion déjà placé.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Combat (`COMBAT`)**                          | `id`, `campaignId`, `mapId`, `sessionId` facultatif, `status` (`active` ou `ended`), `round`, `currentTurn`, `combatants`.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Combattant (`COMBATANT`)**                   | `id`, `tokenId`, `kind`, `initiative`, `initiativeRollId` facultatif, `hidden`, `seenByParty`, `concentration`, `reactionUsed`, `removed`. Les effets restent sur le personnage ou le pion.                                                                                                                                                                                                                                                                                                                                                                        |
+| **Jet (`ROLL`)**                               | `id`, `expression`, `advantage`, `terms`, `total`, `capped`, `visibility`, `roller`, `character` facultatif, `campaignId` facultatif, `sessionId` facultatif, `context`, `createdAt`. Le résultat est calculé par le serveur ; un jet personnel non persisté a `id = null`.                                                                                                                                                                                                                                                                                        |
+| **Séance (`SESSION`)**                         | `id`, `campaignId`, `number`, `startedAt`, `endedAt` facultatif. Une séance ouverte a `endedAt = null`.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+
+Les détails des champs imbriqués et leurs contraintes de validation sont documentés dans le contrat
+OpenAPI. Pour le stockage, les clés étrangères, les index et les règles de suppression en cascade
+devront être définis dans les migrations P2 ; ils ne sont pas déduits de ce diagramme conceptuel.
