@@ -71,20 +71,20 @@ Une ADR se lit en cinq minutes : lisez **Contexte** et **Décision**, les **Opti
 
 ## 4. Où trouver quoi
 
-| Je cherche…                                             | Où regarder                                                                                                       |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Une route de l'API, un type échangé                     | `packages/api-contract/openapi.yaml` (section 5)                                                                  |
-| Les entités du domaine, leurs relations et leurs champs | [Schéma des entités](technique/schema-entites.md) ; les types d'échange détaillés restent dans le contrat OpenAPI |
-| Comment un sort ou un monstre est décrit                | [Format des règles](technique/format-des-regles.md)                                                               |
-| Ce que `4d6kh3` ou `1d20!` veut dire                    | [Notation des dés](technique/notation-des-des.md)                                                                 |
-| Un bouton, un champ, un pion                            | [Composants](technique/composants.md) et `apps/web/src/components/`                                               |
-| Comment vérifier l'accessibilité d'un écran             | [Accessibilité](accessibilite/README.md) : tests automatiques et protocole manuel                                 |
-| Une couleur, une taille de police, un espacement        | [Thème](technique/theme.md) et `apps/web/src/theme/tokens.css`                                                    |
-| Où mettre un nouvel écran                               | [Architecture du web](technique/architecture-web.md#ajouter-un-écran)                                             |
-| Pourquoi on a choisi tel outil                          | [Journal des ADR](ADR/README.md)                                                                                  |
-| Quelle tâche prendre                                    | Le [Project GitHub](https://github.com/orgs/EpiQuest-roll42/projects), étiquette `good first issue`               |
-| Ce qui a changé récemment                               | [`CHANGELOG.md`](../CHANGELOG.md), section « Non publié »                                                         |
-| Quelles IA ont été utilisées, et pour quoi              | [`README.md`](../README.md#usage-de-lia), section « Usage de l'IA »                                               |
+| Je cherche…                                                                      | Où regarder                                                                                                       |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Une route de l'API, un type échangé                                              | `packages/api-contract/openapi.yaml` (section 5)                                                                  |
+| Le diagramme global, les relations, contraintes transverses et champs du domaine | [Schéma des entités](technique/schema-entites.md) ; les types d'échange détaillés restent dans le contrat OpenAPI |
+| Comment un sort ou un monstre est décrit                                         | [Format des règles](technique/format-des-regles.md)                                                               |
+| Ce que `4d6kh3` ou `1d20!` veut dire                                             | [Notation des dés](technique/notation-des-des.md)                                                                 |
+| Un bouton, un champ, un pion                                                     | [Composants](technique/composants.md) et `apps/web/src/components/`                                               |
+| Comment vérifier l'accessibilité d'un écran                                      | [Accessibilité](accessibilite/README.md) : tests automatiques et protocole manuel                                 |
+| Une couleur, une taille de police, un espacement                                 | [Thème](technique/theme.md) et `apps/web/src/theme/tokens.css`                                                    |
+| Où mettre un nouvel écran                                                        | [Architecture du web](technique/architecture-web.md#ajouter-un-écran)                                             |
+| Pourquoi on a choisi tel outil                                                   | [Journal des ADR](ADR/README.md)                                                                                  |
+| Quelle tâche prendre                                                             | Le [Project GitHub](https://github.com/orgs/EpiQuest-roll42/projects), étiquette `good first issue`               |
+| Ce qui a changé récemment                                                        | [`CHANGELOG.md`](../CHANGELOG.md), section « Non publié »                                                         |
+| Quelles IA ont été utilisées, et pour quoi                                       | [`README.md`](../README.md#usage-de-lia), section « Usage de l'IA »                                               |
 
 ### Un document introuvable ?
 
@@ -102,7 +102,7 @@ Si vous ne le trouvez toujours pas, demandez : c'est souvent le signe qu'un lien
 
 `packages/api-contract/openapi.yaml` décrit **toutes** les routes et **tous** les types échangés entre l'API, le web et le mobile ([ADR 0008](ADR/0008-contrat-api.md)). Il fait plus de 13 000 lignes parce qu'il couvre le produit complet, P3 comprise. Il n'est pas fait pour être lu d'un bout à l'autre : c'est une **référence**, comme un dictionnaire.
 
-Pour une vue synthétique des entités du domaine et de leurs relations, lire le [schéma des entités](technique/schema-entites.md). Il est conceptuel : le contrat OpenAPI reste la référence pour les champs et les vues exposés par l'API.
+Pour le diagramme global, les relations, les contraintes transverses et le dictionnaire des champs, lire le [schéma des entités](technique/schema-entites.md). Il est conceptuel : le contrat OpenAPI reste la référence pour les champs et les vues exposés par l'API.
 
 **Comment il est rangé** :
 

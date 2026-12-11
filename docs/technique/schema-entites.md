@@ -14,6 +14,7 @@ actions) sont définis en détail dans le contrat et, pour les règles, dans le 
 erDiagram
     USER ||--o{ CAMPAIGN_MEMBER : "participe"
     CAMPAIGN ||--o{ CAMPAIGN_MEMBER : "regroupe"
+    CAMPAIGN ||--|| INVITATION : "code actif"
     USER ||--o{ CHARACTER : "possede"
     CAMPAIGN o|--o{ CHARACTER : "contexte optionnel"
     CHARACTER o|--o| CAMPAIGN_MEMBER : "personnage choisi"
@@ -23,11 +24,14 @@ erDiagram
     CHARACTER_CLASS }o--o{ SPELL : "peut lancer"
     CHARACTER ||--o{ INVENTORY_ENTRY : "possede"
     ITEM o|--o{ INVENTORY_ENTRY : "reference SRD"
+    CONDITION o|--o{ ACTIVE_EFFECT : "etat SRD applique"
 
     CAMPAIGN ||--o{ MAP : "contient"
     MAP ||--o{ TOKEN : "positionne"
     CHARACTER o|--o{ TOKEN : "pion de personnage"
     MONSTER o|--o{ TOKEN : "modele de creature"
+    CHARACTER o|--o{ ACTIVE_EFFECT : "porte si personnage"
+    TOKEN o|--o{ ACTIVE_EFFECT : "porte si creature"
 
     CAMPAIGN ||--o{ ENCOUNTER : "prepare"
     MAP o|--o{ ENCOUNTER : "carte cible"
@@ -49,8 +53,11 @@ erDiagram
 
 Le diagramme montre les liens conceptuels, pas les clés étrangères ni la stratégie de stockage
 choisie. `CAMPAIGN_MEMBER`, `INVENTORY_ENTRY` et `ENCOUNTER_CREATURE` sont des associations porteuses
-de données. Les données SRD (`SPECIES`, `CHARACTER_CLASS`, `SPELL`, `ITEM`, `MONSTER`) sont un
-catalogue en lecture seule, partagé entre campagnes ; elles ne sont pas créées par les joueurs.
+de données. `INVITATION` représente le code actif d'une campagne ; son renouvellement invalide
+l'ancien. `ACTIVE_EFFECT` est porté par le personnage ou, pour une créature, par son pion — un seul
+sujet, jamais le combat. Les données SRD (`SPECIES`, `CHARACTER_CLASS`, `SPELL`, `ITEM`, `MONSTER`,
+`CONDITION`) sont un catalogue en lecture seule, partagé entre campagnes ; elles ne sont pas créées
+par les joueurs.
 
 Le calque est un concept porté par les éléments de carte, et non une entité autonome dans le contrat :
 les décors ont un calque `decor` ou `gm`, les pions `tokens` ou `gm`. Le calque MJ n'est jamais
@@ -155,6 +162,21 @@ CC BY 4.0.
 - Un jet personnel, hors campagne, est toujours `private` et n'est pas enregistré : son identifiant
   est nul. Aucun identifiant séquentiel ne doit révéler l'existence de jets cachés.
 
+### Contraintes transverses
+
+- **Identifiants et références** : les ressources de campagne utilisent des UUID ; le catalogue SRD
+  utilise des `RuleId`. Une `RuleRef` identifie une règle sans en recopier le bloc.
+- **Propriété et périmètre** : les rôles d'une campagne et la propriété d'un personnage déterminent
+  les actions autorisées. Le serveur valide les rattachements dans le contexte de la campagne ; un
+  personnage peut toutefois exister hors campagne.
+- **Autorité du serveur** : le client transmet des intentions ; le serveur valide les actions et
+  calcule les jets, les statistiques dérivées et la difficulté des rencontres. Un résultat calculé
+  côté client n'est pas une donnée faisant autorité ([ADR 0008](../ADR/0008-contrat-api.md)).
+- **Projection par destinataire** : les routes qui exposent des données de partie et les événements
+  appliquent une vue adaptée au MJ, au propriétaire ou aux joueurs. Les données cachées sont exclues
+  côté serveur, jamais envoyées pour être masquées par le client
+  ([ADR 0010](../ADR/0010-evenements-temps-reel.md)).
+
 ### Projection par lecteur
 
 Les formes de réponse ne sont pas interchangeables : elles sont une contrainte de sécurité du
@@ -196,6 +218,7 @@ les ressources de campagne et un `RuleId` pour les données du catalogue SRD.
 | **Carte (`MAP`)**                              | `id`, `campaignId`, `name`, `grid`, `background`, `walls`, `doors`, `areas`, `decor`, `tokens`, `fog`, `templates`, `autoReveal`, `revealAll`, `geometryVersion` ; le résumé de carte inclut aussi `active` et `updatedAt`. Les éléments sont filtrés selon la vue `gm` ou `party`.                                                                                                                                                                                                                                                                                |
 | **Calque (`MAP_LAYER`)**                       | Concept représenté par une valeur d'énumération sur les éléments de carte, pas une table autonome : `decor`/`gm` pour les décors et `tokens`/`gm` pour les pions. `gm` indique une donnée réservée au MJ.                                                                                                                                                                                                                                                                                                                                                          |
 | **Pion (`TOKEN`)**                             | `id`, `mapId`, `kind`, `cell`, `layer` ; le pion personnage référence `characterId`. Le pion créature référence `monster`, et porte `displayName`, `hitPoints`, `effects`, `hidden`. Ces derniers champs MJ sont absents de la projection joueur, qui a `healthState` et les seuls effets visibles.                                                                                                                                                                                                                                                                |
+| **Effet actif (`ACTIVE_EFFECT`)**              | `id`, `effect` (`AppliedEffect`), `source` nullable (`action` ou `combatant`), `remainingRounds` nullable (sans expiration automatique si nul) et `hiddenFromPlayers`. Porté par un personnage ou, pour une créature, son pion ; une condition SRD appliquée référence `Condition`. L'effet peut survivre à la fin du combat.                                                                                                                                                                                                                                      |
 | **Rencontre (`ENCOUNTER`)**                    | `id`, `campaignId`, `name`, `mapId` facultatif, `creatures`, `partyLevels` facultatif, `difficulty` calculée, `placedAt` facultatif. Chaque entrée de `creatures` contient `monster`, `count`, `displayName`, `hidden` et `cells` facultatif.                                                                                                                                                                                                                                                                                                                      |
 | **Entrée de rencontre (`ENCOUNTER_CREATURE`)** | `monster`, `count` (1–20), `displayName` facultatif, `hidden`, `cells` facultatif. C'est une ligne de préparation, pas un pion déjà placé.                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Combat (`COMBAT`)**                          | `id`, `campaignId`, `mapId`, `sessionId` facultatif, `status` (`active` ou `ended`), `round`, `currentTurn`, `combatants`.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
