@@ -56,6 +56,46 @@ Le calque est un concept porté par les éléments de carte, et non une entité 
 les décors ont un calque `decor` ou `gm`, les pions `tokens` ou `gm`. Le calque MJ n'est jamais
 transmis à la vue joueurs.
 
+## Données de référence SRD et données de campagne
+
+Le catalogue SRD est partagé par toutes les campagnes et en lecture seule pendant une partie. Il
+décrit les règles de référence ; il ne contient ni personnage créé, ni quantité possédée, ni état
+courant d'une créature. Les ressources utilisateur ne copient pas les blocs de règles : elles
+conservent des références `RuleRef` (identifiant `RuleId` et nom) et leurs propres valeurs d'instance.
+
+| Donnée de référence           | Portée et rôle                                                                                                                         | Références depuis les données de campagne                                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Espèce (`Species`)**        | Profil SRD partagé : taille, vitesse, traits, bonus et choix.                                                                          | `Character.species` ; ses bonus et choix alimentent les valeurs propres du personnage.                                                                                   |
+| **Classe (`CharacterClass`)** | Progression SRD : dé de vie, maîtrises, niveaux, capacités et sous-classes.                                                            | `Character.class` et `Character.subclass` ; le personnage conserve son niveau et ses choix.                                                                              |
+| **Sort (`Spell`)**            | Règle partagée avec actions, composantes et automatisation. La liste `classes` établit le lien plusieurs-à-plusieurs avec les classes. | `Character.spellcasting.spells` référence les sorts choisis ; la classe ne possède pas une copie de chaque sort.                                                         |
+| **Objet (`Item`)**            | Définition SRD par catégorie (arme, armure, équipement, outil, paquetage ou objet magique).                                            | `InventoryEntry.item` référence un objet SRD ; quantité, équipement et charge sont propres à l'entrée d'inventaire.                                                      |
+| **Monstre (`Monster`)**       | Bloc de statistiques et actions SRD, partagé et non modifié pendant la partie.                                                         | Une entrée de rencontre et un pion de créature référencent le monstre ; nom affiché, position, PV courants, effets et visibilité appartiennent à l'instance de campagne. |
+| **État (`Condition`)**        | Définition SRD des effets mécaniques d'un état.                                                                                        | `ActiveEffect` porte l'effet appliqué, sa durée, sa source et sa visibilité sur un personnage ou un pion.                                                                |
+
+Les principales données propres à une campagne sont `Character`, `InventoryEntry`,
+`EncounterCreature`, `Token`, `ActiveEffect`, `Combatant` et `Roll`. Elles peuvent référencer le
+catalogue, mais leur progression ou leur état ne modifie jamais la règle de référence.
+
+- Un personnage référence son espèce et sa classe ; ses caractéristiques, son niveau, ses PV, ses
+  choix de sorts et son inventaire sont des données de personnage. `rulesetVersion` indique la
+  version des règles utilisée pour sa fiche.
+- Une entrée d'inventaire est soit une référence SRD, soit un objet personnalisé identifié par
+  `customName` (`AddInventoryItemInput` distingue ces deux formes). Un objet personnalisé de
+  l'inventaire n'est pas une nouvelle règle ni un objet magique interprété par le moteur.
+- Une rencontre prépare des instances en nombre (`EncounterCreature.count`) à partir de références
+  aux monstres. Le placement crée des pions ; les PV courants et la visibilité appartiennent aux
+  pions, tandis que le bloc SRD du monstre reste partagé.
+- Le nom de sort, d'objet ou de monstre reste une donnée de référence ; aucun comportement n'est
+  choisi par une condition portant sur ce nom. Les règles sont décrites par le format structuré et
+  interprétées par le moteur.
+
+Les `RuleId` sont des identifiants de données de règles, distincts des UUID des ressources de
+campagne. Un `RuleId` est unique pour un type de donnée donné ; une `RuleRef` n'embarque pas le bloc
+complet. Le format d'import, les contraintes détaillées et les unités métriques sont décrits dans le
+[format des règles](format-des-regles.md), l'[ADR 0005](../ADR/0005-source-srd.md) et
+l'[ADR 0009](../ADR/0009-unites-srd.md). Le contenu utilisé reste limité au SRD 5.1 sous licence
+CC BY 4.0.
+
 ## Relations et contraintes
 
 ### Identités, campagnes et personnages
