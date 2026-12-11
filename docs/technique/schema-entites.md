@@ -197,6 +197,72 @@ les ressources de campagne et un `RuleId` pour les données du catalogue SRD.
 | **Jet (`ROLL`)**                               | `id`, `expression`, `advantage`, `terms`, `total`, `capped`, `visibility`, `roller`, `character` facultatif, `campaignId` facultatif, `sessionId` facultatif, `context`, `createdAt`. Le résultat est calculé par le serveur ; un jet personnel non persisté a `id = null`.                                                                                                                                                                                                                                                                                        |
 | **Séance (`SESSION`)**                         | `id`, `campaignId`, `number`, `startedAt`, `endedAt` facultatif. Une séance ouverte a `endedAt = null`.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
+### Cartes, calques et pions
+
+Une carte appartient à une campagne. La scène expose zéro ou une carte active dans `activeMap`.
+Dans le contrat, murs, portes, zones, décors, pions, brouillard et gabarits sont des collections de
+la vue de carte ; le schéma conceptuel ne présume pas de leur stockage SQL.
+
+- **Carte (`MapGmView`)** : `id`, `name` (1–60 caractères), `grid`, `background`, `walls`, `doors`,
+  `areas`, `decor`, `tokens`, `fog`, `templates`, `autoReveal`, `revealAll`, `geometryVersion`. Le résumé ajoute
+  `active` et `updatedAt`. `MapPartyView` n'expose pas `autoReveal`, `revealAll` ni
+  `geometryVersion`.
+- **Grille (`GridSpec`)** : `type` (`square` ou `hex`), `cols`, `rows` (1–100) et
+  `cellSizeMeters` (fixé à 1,5 m). Une `Cell` a `col` et `row` de 0 à 99 ; un `Vertex` de mur ou de
+  porte a `x` et `y` de 0 à 100. Murs et portes ne sont définis que sur une grille carrée.
+- **Fond (`MapBackground`)** : `tileSize` (512 px), `cellPixels` (64 px), `tilesX` et `tilesY`
+  (1–13). La projection joueurs ajoute `tiles` : coordonnées `x`, `y` et `mask` pour les tuiles
+  qui ne sont pas entièrement cachées.
+- **Mur (`WallGm` / `WallParty`)** : côté MJ, `id`, `from`, `to` ; côté joueurs, seulement `from`,
+  `to`.
+- **Porte (`DoorGm` / `DoorParty`)** : côté MJ, `id`, `from`, `to`, `state` (`open` ou `closed`) et
+  `secret`. Côté joueurs, `from`, `to` et le dernier `state` connu ; une porte secrète est projetée
+  comme un mur.
+- **Zone (`AreaGm` / `AreaParty`)** : côté MJ, `id`, `name` (1–60 caractères), `cells`, `public`. Côté joueurs, l'`id`,
+  le `name` et les seules cases `cells` visibles ou explorées ; seules les zones publiques dont
+  l'intersection n'est pas vide sont envoyées.
+- **Décor (`DecorGm` / `DecorParty`)** : côté MJ, `id`, `kind` (clé de catalogue, 64 caractères max.),
+  `cell`, `rotation` (0°, 90°, 180° ou 270°), `layer`. Côté joueurs, `kind`, `cell`, `rotation`
+  seulement ; seuls les décors du calque `decor` sur les cases
+  visibles ou explorées sont transmis.
+- **Calque** : valeur portée par un décor ou un pion, pas une entité autonome. Le calque `gm`
+  n'est jamais transmis aux joueurs ; les calques MJ et publics ont des énumérations distinctes
+  (`decor`/`gm` pour les décors, `tokens`/`gm` pour les pions).
+- **Pion personnage (`CharacterTokenGm` / `CharacterTokenParty`)** : côté MJ, `id`, `cell`, `layer`,
+  `characterId`. Côté joueurs, `id`, `cell`, `characterId`, `name`, `hitPoints`, `conditions` visibles.
+- **Pion créature (`CreatureTokenGm` / `CreatureTokenParty`)** : côté MJ, `id`, `cell`, `layer`,
+  `monster`, `displayName` (1–40 caractères), `hitPoints`, `effects`, `hidden`. Côté joueurs, `id`, `cell`,
+  `displayName`, `healthState`, `conditions` visibles ; `monster`, les PV exacts, `effects` complets,
+  `hidden` et `layer` sont absents.
+- **Brouillard (`FogGm` / `FogParty`)** : côté MJ, `visible`, `explored`, `manualReveals`,
+  `manualHides`. Côté joueurs, `visible` et `explored` seulement.
+- **Gabarit (`MapTemplateGm` / `MapTemplateParty`)** : côté MJ, `id`, `area`, `label`, `public`,
+  `affectedCells` calculées. Côté joueurs, gabarits publics seulement, avec `area` et `label`
+  (60 caractères max.) ;
+  aucun identifiant ni `affectedCells`.
+
+#### Règles de visibilité de la carte
+
+La projection `MapPartyView` est une forme de données distincte de `MapGmView` ; les éléments
+cachés ne sont pas envoyés pour être masqués par le client.
+
+- La vue joueurs conserve les champs communs nécessaires (`id`, `name`, `grid`) et reçoit les
+  éléments des cases visibles ou explorées. Le fond ne fournit que les tuiles non entièrement
+  cachées, avec un masque ; les cases cachées ne sont pas envoyées.
+- Les murs et portes ne révèlent pas leurs identifiants. Les portes secrètes deviennent des murs ;
+  pour une porte en case explorée, l'état transmis reste le dernier état observé, pas l'état courant.
+- Les zones sont filtrées par `public` et découpées sur les cases visibles ou explorées. Les décors
+  du calque `gm` sont exclus. Les zones publiques et les pions visibles conservent les identifiants
+  prévus par leur schéma : les identifiants ne sont donc pas supprimés uniformément.
+- Un pion de créature n'est transmis que s'il est sur une case visible et n'est pas caché. Sa
+  projection ne contient ni lien vers le monstre SRD ni PV exacts ; elle ne fournit que son nom
+  d'affichage, son état qualitatif (`unharmed`, `wounded`, `down`) et les effets visibles.
+- Les personnages gardent leurs propres PV exacts dans la vue joueurs. Les effets marqués
+  `hiddenFromPlayers` restent exclus. Le `hidden` d'une créature, les listes de révélations
+  manuelles et les gabarits privés sont réservés au MJ.
+- Les mêmes règles de projection s'appliquent aux événements WebSocket de carte ; voir
+  [ADR 0010](../ADR/0010-evenements-temps-reel.md).
+
 Les détails des champs imbriqués et leurs contraintes de validation sont documentés dans le contrat
 OpenAPI. Pour le stockage, les clés étrangères, les index et les règles de suppression en cascade
 devront être définis dans les migrations P2 ; ils ne sont pas déduits de ce diagramme conceptuel.
