@@ -150,10 +150,10 @@ CC BY 4.0.
   leur source et leur visibilité sont conservées avec l'effet ; ils peuvent survivre à la fin du
   combat.
 - Un jet officiel est calculé par le serveur. Il conserve son expression, son résultat, son contexte,
-  son lanceur et sa visibilité. Il peut référencer une campagne, un personnage et une séance.
-- Un jet personnel, hors campagne, n'est pas enregistré : son identifiant est nul. Les jets `private`
-  et `hidden` ne sont pas envoyés aux autres joueurs ; aucun identifiant séquentiel ne doit révéler
-  l'existence de jets cachés.
+  son lanceur et sa visibilité. Il peut référencer une campagne, un personnage et une séance ; les
+  règles de rattachement et de projection sont détaillées dans la section « Jets de dés ».
+- Un jet personnel, hors campagne, est toujours `private` et n'est pas enregistré : son identifiant
+  est nul. Aucun identifiant séquentiel ne doit révéler l'existence de jets cachés.
 
 ### Projection par lecteur
 
@@ -200,7 +200,7 @@ les ressources de campagne et un `RuleId` pour les données du catalogue SRD.
 | **Entrée de rencontre (`ENCOUNTER_CREATURE`)** | `monster`, `count` (1–20), `displayName` facultatif, `hidden`, `cells` facultatif. C'est une ligne de préparation, pas un pion déjà placé.                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Combat (`COMBAT`)**                          | `id`, `campaignId`, `mapId`, `sessionId` facultatif, `status` (`active` ou `ended`), `round`, `currentTurn`, `combatants`.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | **Combattant (`COMBATANT`)**                   | `id`, `tokenId`, `kind`, `initiative`, `initiativeRollId` facultatif, `hidden`, `seenByParty`, `concentration`, `reactionUsed`, `removed`. Les effets restent sur le personnage ou le pion.                                                                                                                                                                                                                                                                                                                                                                        |
-| **Jet (`ROLL`)**                               | `id`, `expression`, `advantage`, `terms`, `total`, `capped`, `visibility`, `roller`, `character` facultatif, `campaignId` facultatif, `sessionId` facultatif, `context`, `createdAt`. Le résultat est calculé par le serveur ; un jet personnel non persisté a `id = null`.                                                                                                                                                                                                                                                                                        |
+| **Jet (`ROLL`)**                               | `id`, `expression` normalisée, `advantage`, `terms` (dés et constantes détaillés), `total`, `capped`, `visibility`, `roller`, `character` facultatif, `campaignId` et `sessionId` facultatifs, `context` nullable (`type`, `ref`), `createdAt`. Le serveur calcule le résultat ; un jet personnel non persisté a `id = null`.                                                                                                                                                                                                                                      |
 | **Séance (`SESSION`)**                         | `id`, `campaignId`, `number`, `startedAt`, `endedAt` facultatif. Une séance ouverte a `endedAt = null`.                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ### Cartes, calques et pions
@@ -325,6 +325,49 @@ cachés ne sont pas envoyés pour être masqués par le client.
   incluses ; la CA, le DD, les PV exacts et les cibles cachées des créatures ne le sont pas.
 - Les événements de combat suivent les mêmes projections distinctes MJ/joueurs que les routes REST
   ([ADR 0010](../ADR/0010-evenements-temps-reel.md)).
+
+### Jets de dés
+
+- **Jet (`RollResult`)** : résultat calculé par le serveur, jamais fourni par le client. Le client
+  transmet une intention (`RollInput`) : `expression` obligatoire, `advantage` (défaut `none`),
+  `visibility` (défaut `public` en campagne), `campaignId` et `characterId`. La notation, ses erreurs
+  et ses limites sont définies dans [Notation des dés](notation-des-des.md).
+- **Résultat** : `id`, `expression` normalisée, `advantage`, `terms`, `total`, `capped`, `visibility`,
+  `roller`, `character` nullable, `campaignId` nullable, `sessionId` nullable, `context` nullable et
+  `createdAt`. `terms` détaille les dés (`count`, `sides`, signe, dés gardés, relances et explosions)
+  et les constantes ; chaque résultat de dé conserve sa valeur et son état. `capped` signale l'arrêt
+  au plafond de sécurité.
+- L'expression fait 1 à 100 caractères, comporte au plus 10 termes, 200 dés de base au total et
+  100 dés par terme ; les faces vont de 2 à 100 et les constantes de −1 000 à 1 000. Le serveur
+  arrête un jet à 400 dés effectivement lancés et à 10 explosions par dé de base. Les probabilités
+  calculées par `/dice/probabilities` sont un aperçu, pas un jet ni un `Roll` enregistré.
+- **Rattachements** : `roller` est l'utilisateur qui lance le jet. Un jet de campagne peut référencer
+  `campaignId`, un `character` et une `sessionId` ; ces références sont nullable selon le contexte.
+  Un jet personnel n'a pas de campagne et n'est pas persisté (`id = null`). `context` décrit le type
+  du jet (`free`, `skill`, `ability`, `save`, `death`, `abilityScore`, `initiative`, `attack`,
+  `damage`, `concentration`, `recharge`, `hitPoints` ou `healing`) et un `ref` nullable ; ce contexte
+  ne remplace pas les références aux ressources. `Combatant.initiativeRollId` peut référencer le jet
+  d'initiative. Les actions de personnage et les résolutions d'attaque ou de sauvegarde peuvent
+  inclure des `RollResult` dans leur réponse, sans transformer le résultat en donnée fournie par le
+  client.
+- Pour un jet de campagne, le membre et le personnage sont autorisés côté serveur : un joueur ne
+  peut rattacher que son personnage de la campagne ; le MJ peut choisir un personnage de cette
+  campagne. Hors campagne, `characterId` ne peut désigner qu'un personnage du lanceur, brouillon
+  compris.
+
+#### Visibilité des jets
+
+- `public` est visible par toute la campagne ; un joueur ou le MJ peut le choisir.
+- `private` est visible par le lanceur et le MJ ; seul un joueur peut le choisir. Un jet personnel
+  est toujours privé et visible seulement par son lanceur.
+- `hidden` est visible par le MJ seulement et ne peut être choisi que par le MJ.
+- Les historiques sont filtrés selon le lecteur avant pagination : le MJ reçoit tous les jets, un
+  joueur ses jets privés et les jets publics, et un jeton d'affichage joueurs les jets publics
+  seulement. Un jet inaccessible renvoie 404, même à un membre de la campagne, afin de ne pas révéler
+  son existence. Les curseurs sont opaques et aucun numéro séquentiel de jet n'est exposé.
+- En WebSocket, `roll.created` public est envoyé aux deux canaux ; un jet privé au MJ et à son
+  lanceur seulement ; un jet caché au MJ seulement. Les vues des actions et leurs événements
+  appliquent aussi leurs propres projections, sans exposer aux joueurs les jets privés ou cachés.
 
 Les détails des champs imbriqués et leurs contraintes de validation sont documentés dans le contrat
 OpenAPI. Pour le stockage, les clés étrangères, les index et les règles de suppression en cascade
