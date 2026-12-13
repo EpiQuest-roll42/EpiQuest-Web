@@ -27,7 +27,7 @@ Points repérés pendant P1-03, P1-04 et l'issue des fichiers du dépôt. Chaque
 - [x] **app/** : poser `data-theme` sur `<html>` (`document.documentElement`) **seulement** quand l'utilisateur a choisi ; sans choix, ne rien poser, le CSS suit le système.
 - [x] **View** : un bouton dans l'en-tête d'`AppLayout`, libellé fixe « Palette table de jeu », état porté par `aria-pressed` (WCAG 4.1.2).
 - [x] Tests (Claude peut les écrire) : au premier lancement la palette suit le système ; le choix est conservé après rechargement ; un `localStorage` qui lève une erreur ne fait pas planter l'application ; le bouton change `aria-pressed`.
-- [ ] 🔍 Montrer le choix de palette.
+- ~~🔍 Montrer le choix de palette.~~ Sans objet : le bouton de palette a été retiré le 2026-12-13, la palette suit le système.
 
 **4. La vue joueurs** (`feat(web): use the game table palette on the player display`)
 
@@ -44,6 +44,63 @@ Points repérés pendant P1-03, P1-04 et l'issue des fichiers du dépôt. Chaque
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `pnpm format:check` à la racine.
 - [ ] PR vers `feat/14-squelette-react-mvvm-et-composants-accessibles` : « Closes #75 ».
 - [ ] « vérifie » avec Claude avant de la proposer à l'équipe.
+
+## Écarts avec le sujet : ce qui reste à faire
+
+Relevé du 2026-12-13, en comparant `docs/EpiQuest_FR.pdf` au code du dépôt. Le mobile (dépôt EpiQuest-Mobile) n'est pas couvert. Chaque point a vocation à devenir une issue.
+
+### Web (écrans manquants, partie 02 du sujet)
+
+- [ ] **Fiche** : export PDF (`exportCharacterSheet` existe, sans écran).
+- [ ] **Fiche** : gérer l'inventaire et l'argent (`addInventoryItem`, `updateInventoryItem`, `removeInventoryItem`, `setCurrency`, sans écran).
+- [ ] **Fiche** : cocher les emplacements de sorts utilisés (`updateResources`, sans écran).
+- [ ] **Fiche** : modifier les notes du personnage.
+- [ ] **Dés** : afficher les probabilités d'une expression (minimum, maximum, moyenne, distribution) ; le calcul existe dans `packages/rules-engine/src/dice/statistics.ts`.
+- [ ] **Cartes** : ligne de vue et révélation automatique du brouillard (algorithme dans le moteur, avec tests : exigé par le bloc 03-B) ; murs et portes fermées qui bloquent la vue.
+- [ ] **Cartes** : dessiner l'image de fond sur la carte.
+- [ ] **Cartes** : murs et portes sur une grille hexagonale (le contrat répond `walls_require_square_grid`), ou limite déclarée.
+- [ ] **Combat** : attaques et sorts des personnages, jets de sauvegarde contre un DD, zone d'effet et cibles touchées, consommation des emplacements de sorts.
+- [ ] **Combat** : résistances, vulnérabilités et immunités (l'ajustement vaut toujours « aucun »).
+- [ ] **Combat** : « Ajouter un effet » avec soins et modificateur temporaire (seuls l'état et l'effet libre existent).
+- [ ] **Combat** : concentration (sauvegarde quand le lanceur subit des dégâts) et jets contre la mort pendant le combat.
+- [ ] **Deux vues** : synchronisation en direct par WebSocket (relecture toutes les 5 secondes aujourd'hui).
+- [ ] **Écran de table** : afficher l'image d'un document révélé.
+- [ ] **Campagne de démonstration** : 4 personnages de classes SRD différentes (niveaux 1 à 5), 3 cartes dont une avec murs et portes, une rencontre par carte.
+
+### Retiré pour simplifier (2026-12-13, à reprendre si le temps le permet)
+
+Le contrat 0.3.0 ne contient plus ces routes et champs : les remettre demande de prévenir l'équipe et le client mobile.
+
+- [ ] **Déplacement des pions par les joueurs** (route `move`, réglage `playersMoveTokens`, `movementUsed`) ; le module de déplacement du moteur de règles est gardé.
+- [ ] **Attaques d'opportunité automatiques** et suivi de la réaction (`reactionUsed`, formulaire « Réaction »).
+- [ ] **Mot de passe oublié**, réinitialisation et changement d'adresse e-mail.
+- [ ] **Transfert du rôle de MJ**.
+- [ ] **Renouveler le code d'invitation** : aujourd'hui, un joueur retiré peut revenir avec le même code.
+- [ ] **Liens d'affichage** : liste et révocation, bouton « Plein écran ».
+- [ ] **Bouton de choix de la palette**.
+- [ ] **Aperçu de la préparation** et miniatures des cartes.
+
+### Prochaine étape
+
+- [x] **Éditeur de carte, Mur et Porte** : tracé à la souris de coin en coin, porte qui coupe le mur (ADR 0016, statut « proposé », à faire relire par l'équipe).
+- [x] **Éditeur de carte, Zone et Brouillard** : les cases se peignent en glissant.
+- [x] **Éditeur de carte, Pion et Mesure** : au glisser ; Décor et Gabarit gardent le clic sur une case, suffisant puisque leurs réglages passent par des champs. Refonte de l'éditeur terminée.
+
+### Serveur (P2)
+
+- [ ] API NestJS et PostgreSQL : jets et actions calculés par le serveur, permissions (MJ, joueur, campagne), mots de passe hachés, sessions sécurisées, protection OWASP.
+- [ ] Import du SRD rejouable et versionné, sans dépendre de l'API externe ensuite.
+- [ ] Gateway WebSocket (un canal MJ, un canal joueurs) et projection par spectateur côté serveur.
+
+### Livrables et qualité (parties 03 et 04)
+
+- [ ] **Déploiement continu** : chaque merge met à jour le produit en ligne avec la démo ; URL dans le README.
+- [ ] **Installation en une commande** avec import du SRD et chargement de la démo (`compose.yaml` n'a que PostgreSQL et Adminer).
+- [ ] **Documentation utilisateur** : guides MJ et joueur, guide illustré, aide-mémoire de la notation des dés, FAQ, fonctions d'accessibilité.
+- [ ] **Documentation technique** : modèle de données (entités et dictionnaire des champs), cartes et vision (ligne de vue), synchronisation des vues, exploitation (déploiement, mesures, audit).
+- [ ] **Mesures de performance** : temps de synchronisation et de calcul de la ligne de vue, documentés.
+- [ ] **Audit d'accessibilité** : Lighthouse ou WAVE, tests manuels (création d'un personnage et tour de combat au clavier et au lecteur d'écran), déclaration finale.
+- [ ] **Versions taguées** aux étapes clés (un seul tag aujourd'hui : `contract-v0.1.0`).
 
 ## Documentation et licences
 

@@ -4,11 +4,11 @@
 
 ## Sommaire
 
-1. Campagnes : aperçu d'une invitation, créer une campagne, inviter des joueurs, quitter une campagne, transférer le rôle de MJ, choisir son personnage
-2. Préparation de campagne : vue d'ensemble, éditeur de carte, constructeur de rencontres, PNJ, lieux, quêtes et notes, documents à révéler
+1. Campagnes : aperçu d'une invitation, créer une campagne, inviter des joueurs, quitter une campagne, choisir son personnage
+2. Préparation de campagne : cadre de la préparation, éditeur de carte, constructeur de rencontres, PNJ, lieux, quêtes et notes, documents à révéler
 3. Personnages : mes personnages, fiche de personnage, montée de niveau, création de personnage
-4. Partie : écran du joueur en partie, ajouter un effet, vue texte de la carte, gérer la Vue joueurs, états de la Vue MJ
-5. Écrans transverses : bestiaire, à propos et mentions légales, mot de passe oublié, page introuvable et erreur
+4. Partie : écran du joueur en partie, ajouter un effet, vue texte de la carte, ouvrir la Vue joueurs, états de la Vue MJ
+5. Écrans transverses : bestiaire, à propos et mentions légales, page introuvable et erreur
 6. Règles communes
 
 ## 1. Campagnes
@@ -35,7 +35,7 @@ Le serveur ne renvoie que ces trois informations : ni description ni liste des m
 **États à prévoir**
 
 - Dans le panneau, avant la popup : code mal formé, code inconnu ou expiré, trop de tentatives.
-- Dans la popup : déjà membre de la campagne, code renouvelé entre la vérification et la confirmation.
+- Dans la popup : déjà membre de la campagne, campagne supprimée entre la vérification et la confirmation.
 
 ### 1.2 Créer une campagne
 
@@ -64,40 +64,22 @@ Titre « Inviter des joueurs », avec le nom de la campagne.
 
 - Le code en grand (`7KQ2M-9XMAT`) et le lien complet.
 - « Copier le code » et « Copier le lien », avec une confirmation affichée et annoncée.
-- « Renouveler le code », après une confirmation : l'ancien code cesse de fonctionner immédiatement.
 
-**Membres** : pour chacun, le pseudo, le personnage ou « Pas encore de personnage », et « Retirer le joueur ». Le retrait demande une confirmation et déconnecte le joueur de la partie immédiatement.
+**Membres** : pour chacun, le pseudo, le personnage ou « Pas encore de personnage », et « Retirer le joueur ». Le retrait demande une confirmation et déconnecte le joueur de la partie immédiatement. Le code ne se renouvelle pas : un joueur retiré peut revenir avec le même code.
 
-**États à prévoir** : aucun joueur, code renouvelé, erreur de chargement des membres.
+**États à prévoir** : aucun joueur, erreur de chargement des membres.
 
 ### 1.4 Quitter une campagne
 
 **Type :** popup de confirmation · **Pour :** joueurs · **Depuis :** la carte de la campagne
 
-**Contenu** : titre « Quitter cette campagne ? » avec le nom de la campagne ; la campagne disparaîtra de la liste, et il faudra un nouveau code pour y revenir.
+**Contenu** : titre « Quitter cette campagne ? » avec le nom de la campagne ; la campagne disparaîtra de la liste, et il faudra le code d'invitation pour y revenir.
 
 **Actions** : « Annuler », « Quitter la campagne ».
 
-Un MJ ne peut pas quitter sa campagne sans avoir transféré son rôle : sa carte ne propose donc pas cette action.
+Un MJ ne peut pas quitter sa campagne : il la supprime depuis ses réglages. Le rôle de MJ ne se transfère pas.
 
-### 1.5 Transférer le rôle de MJ
-
-**Type :** popup ou page · **Pour :** MJ · **Depuis :** la carte de la campagne
-
-**Choix du nouveau MJ** : la liste des joueurs en boutons radio, avec pseudo et personnage.
-
-**Conséquences, écrites en clair**
-
-- Le joueur choisi devient MJ et accède à tout ce qui est réservé au MJ : carte complète, brouillard, notes, PNJ, gestion de la campagne.
-- L'ancien MJ devient joueur, sans personnage, et perd l'accès à la Vue MJ.
-
-**Confirmation** : case « J'ai compris les conséquences du transfert de rôle ».
-
-**Actions** : « Annuler », « Transférer le rôle ».
-
-**États à prévoir** : aucun joueur (proposer d'en inviter), aucun joueur choisi, case non cochée, erreur du serveur.
-
-### 1.6 Choisir son personnage dans une campagne
+### 1.5 Choisir son personnage dans une campagne
 
 **Type :** popup · **Pour :** joueurs · **Depuis :** la carte de la campagne
 
@@ -111,29 +93,17 @@ Un MJ ne peut pas quitter sa campagne sans avoir transféré son rôle : sa cart
 
 Tous les écrans de cette partie sont réservés au MJ.
 
-### 2.1 Vue d'ensemble
+### 2.1 Cadre de la préparation
 
-**Type :** page · **Adresse :** `/campagnes/:campaignId/preparation`
+**Type :** page · **Adresse :** `/campagnes/:campaignId/preparation`, qui ouvre la section Carte
 
-Le centre de gestion de la campagne : le MJ y retrouve tout ce qu'il a préparé et ouvre chaque élément pour le modifier.
+Le centre de gestion de la campagne : le MJ y retrouve tout ce qu'il a préparé et ouvre chaque élément pour le modifier. Il n'y a pas de vue d'ensemble : la préparation s'ouvre sur la carte.
 
 **Barre supérieure** : nom de la campagne et « Préparation », « Ouvrir la Vue MJ », puis « Ouvrir une séance » ou, si une séance est ouverte, son numéro et « Clore la séance ».
 
-**Menu latéral** : Vue d'ensemble, Cartes, Rencontres, PNJ, Lieux, Quêtes, Documents, Notes, Joueurs et invitations, Réglages.
-
-**Blocs de la zone principale**, chacun avec un lien vers sa section :
-
-- Cartes : miniature et nom ; la carte affichée aux joueurs est signalée ; « Créer une carte ».
-- Rencontres : nom, nombre de créatures, difficulté.
-- Documents : titre, type, « Caché » ou « Révélé ».
-- Quêtes actives : titre et avancement.
-- Notes : les dernières, avec leur titre et le début du texte.
-
-**Colonne latérale** : les membres (pseudo et personnage), avec un accès aux invitations ; les séances passées (numéro et date).
+**Menu latéral** : Cartes, Rencontres, PNJ, Lieux, Quêtes, Documents, Notes, Joueurs et invitations, Réglages.
 
 **Réglages** : modifier le nom et la description ; supprimer la campagne, après confirmation.
-
-**Campagne neuve** : chaque bloc vide propose de créer son premier élément, par exemple « Aucune carte pour le moment » et « Créer la première carte ».
 
 ### 2.2 Éditeur de carte
 
@@ -171,7 +141,9 @@ Le centre de gestion de la campagne : le MJ y retrouve tout ce qu'il a préparé
 
 **Brouillard** : « Révéler » et « Recacher » ; option « Toute la carte visible », pour une ville ou un plan connu. La révélation automatique par la ligne de vue arrive en P3.
 
-**Sans souris** : tracer un mur en choisissant au clavier sa case de départ puis sa case d'arrivée, ou en saisissant « de C4 à F4 ».
+**Murs et portes** (ADR 0016) : un mur se trace de coin en coin de la grille, par clics successifs ou en glissant ; une porte se pose d'un clic sur le bord entre deux cases, et coupe le mur qui s'y trouve. À maquetter : coin et bord survolés, aperçu du mur avec sa longueur, bouton « Terminer le tracé ».
+
+**Sans souris** : tracer un mur en choisissant au clavier un côté, sa case de départ puis sa case d'arrivée.
 
 **États à prévoir** : format d'image refusé, image trop lourde, enregistrement refusé parce que la carte a changé ailleurs entre-temps (avec « Recharger »).
 
@@ -356,18 +328,17 @@ L'alternative textuelle de la carte, indispensable aux lecteurs d'écran.
 - Gabarits : forme, position, cases couvertes.
 - Derniers événements : déplacements, portes ouvertes…
 
-**Interactions** : sélectionner un pion, lire les distances, déplacer un pion en saisissant une case (`C4`).
+**Interactions** : sélectionner un pion, lire les distances. Le déplacement se fait sur la carte : glisser, cliquer le pion puis la case, ou viser au clavier.
 
 **Vue joueurs** : seulement les zones, pions, portes et gabarits visibles, et les événements publics.
 
-### 4.4 Gérer la Vue joueurs
+### 4.4 Ouvrir la Vue joueurs
 
-**Type :** popup · **Pour :** MJ · **Depuis :** « Ouvrir la vue joueurs » sur la Vue MJ
+**Type :** bouton · **Pour :** MJ · **Depuis :** « Ouvrir l'écran de table » sur la Vue MJ
 
-Pour afficher la Vue joueurs sur un second écran, un projecteur ou une télévision.
+Pour afficher la Vue joueurs sur un second écran, un projecteur ou une télévision. Le bouton crée un lien d'affichage et l'ouvre dans une nouvelle fenêtre ; un nouveau lien remplace les précédents. Pas d'écran de gestion des liens ni de bouton « Plein écran » : le plein écran passe par le navigateur (F11).
 
-- « Créer un lien d'affichage » : le lien n'est affiché qu'une fois, avec « Copier ».
-- Affichages actifs : date de création, date d'expiration, dernière utilisation, et « Révoquer » après confirmation (lien partagé par erreur, écran qui ne sert plus).
+**États à prévoir** : fenêtre pop-up bloquée, erreur à la création du lien.
 
 ### 4.5 États de la Vue MJ
 
@@ -403,21 +374,9 @@ Les créatures du SRD 5.1, consultables par tous ; le MJ s'en sert aussi pour se
 - Licences : icônes Lucide (ISC), polices (OFL).
 - Lien vers la déclaration d'accessibilité.
 
-### 5.3 Mot de passe oublié et réinitialisation
+### 5.3 Paramètres
 
-**Type :** deux pages · **Pour :** visiteurs · **Adresse :** `/mot-de-passe-oublie`
-
-**Demande**
-
-- Titre « Mot de passe oublié ? », courte explication, champ e-mail, « Envoyer le lien », retour à la connexion.
-- Toujours le même message, que le compte existe ou non : « Si un compte correspond à cette adresse, un e-mail de réinitialisation vient de lui être envoyé. »
-
-**Réinitialisation**, depuis le lien reçu par e-mail
-
-- Nouveau mot de passe (12 caractères au moins), confirmation, jauge de solidité comme à l'inscription, « Réinitialiser ».
-- États : mot de passe trop court, confirmation différente, lien invalide ou expiré (avec « Demander un nouveau lien »).
-
-**Paramètres** : vérifier que la page existante permet de changer de mot de passe et de supprimer son compte ; la suppression redemande le mot de passe.
+Vérifier que la page existante permet de changer de mot de passe et de supprimer son compte ; la suppression redemande le mot de passe. L'adresse e-mail est affichée mais ne se modifie pas, et il n'y a pas de mot de passe oublié.
 
 ### 5.4 Page introuvable et erreur
 

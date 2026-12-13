@@ -163,6 +163,40 @@ Une `Action` décrit tout ce qui se lance : un sort, l'attaque d'un monstre, une
 
 **Cases touchées.** Une case est touchée si **son centre** est dans la forme. La règle est simple, identique dans le navigateur et sur le serveur, et c'est le moteur de règles qui la calcule. Sur la carte, une zone se décrit par un `AreaSpec` (contrat, section Cartes) : la forme et ses dimensions ci-dessus, plus `origin` (en cases, décimales permises) et `directionDegrees` pour le cône et la ligne (0 = nord, sens horaire).
 
+Le moteur l'expose dans `areaCells(grille, zone)`, qui renvoie les cases touchées, ligne par ligne. Les précisions retenues :
+
+| Forme      | Case touchée quand son centre…                                                                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sphere`   | est à une distance de l'origine inférieure ou égale au rayon (la case de l'origine comprise).                                                                                    |
+| `cylinder` | idem : sur la carte vue de dessus, la hauteur ne compte pas.                                                                                                                     |
+| `cube`     | est dans le carré de ce côté **centré sur l'origine** : `AreaSpec` n'a pas de direction pour le cube, donc l'origine sur une face, prévue par le SRD, n'est pas encore possible. |
+| `cone`     | est devant l'origine (pas sur elle, le SRD l'exclut) et à au plus la longueur, à une distance de l'axe inférieure ou égale à la moitié de la distance parcourue.                 |
+| `line`     | est devant l'origine (pas sur elle) et à au plus la longueur, à une distance de l'axe inférieure ou égale à la moitié de `widthMeters` (1,5 m par défaut).                       |
+
+Les distances se mesurent en cases (1,5 m), à vol d'oiseau, avec une tolérance de 10⁻⁹ pour les arrondis. Sur une grille hexagonale, `origin` reste en coordonnées décalées odd-r (`x + 0,5` sur une ligne impaire, `y × √3/2`, par `gridPointPosition`) : `{ x: col + 0,5, y: row + 0,5 }` est toujours le centre de la case. Une zone hors de la carte est coupée à ses bords. Une entrée invalide (taille négative, direction hors de 0 à 360, largeur nulle) lève `AreaCalculationError`.
+
+### Déplacement
+
+Le moteur calcule le déplacement d'un pion (ADR 0015) dans `src/rules/movement.ts`. Le serveur s'en servira pour refuser un déplacement à travers un mur ou une porte fermée (P2) ; le navigateur peut s'en servir pour un aperçu.
+
+| Fonction                          | Rôle                                                                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cellSteps`, `cellDistanceMeters` | Distance entre deux cases : un pas par case, diagonale comprise sur une grille carrée ; distance cubique sur une grille hexagonale (coordonnées odd-r). |
+| `neighbourCells`                  | Les cases voisines dans la grille : 8 sur une grille carrée, 6 sur une grille hexagonale.                                                               |
+| `isStepBlocked`                   | Un pas est bloqué si le trait entre les centres des deux cases touche une barrière (mur ou porte fermée, à fournir par l'appelant).                     |
+| `checkPath`                       | Vérifie un chemin case par case. Renvoie le coût et la case d'arrivée, ou le problème et l'index de la case fautive.                                    |
+| `reachableCells`, `findPath`      | Les cases atteignables avec un déplacement donné, et le plus court chemin vers une case.                                                                |
+
+Les précisions retenues :
+
+- **Coût** : chaque case coûte `cellSizeMeters` (1,5 m), diagonale comprise ; une case de terrain difficile (`isDifficult`) coûte le double. Les cartes du contrat ne décrivent pas encore le terrain difficile.
+- **Diagonale contre un mur** : sur une grille carrée, une diagonale passe si l'un des deux trajets en L (par une des deux cases voisines) est libre. On ne traverse donc pas un mur par son angle, mais on contourne le bout d'un mur en diagonale.
+- **Créatures** : on ne traverse pas la case d'une créature hostile, et l'on ne s'arrête pas sur celle d'un allié (`occupantAt`) ; on traverse celle d'un allié.
+- **Erreurs** : `checkPath` répond `invalid_path` (chemin vide, case hors de la grille, case qui ne touche pas la précédente), `move_blocked` (barrière, créature hostile, arrivée sur un allié) ou `movement_exceeded` (au-delà de `budgetMeters`, facultatif : `null` par défaut, sans limite), avec l'index de la case fautive. `move_blocked` est déjà un code du contrat (`updateMapToken`).
+- **Attaques d'opportunité** : le moteur ne les calcule pas ; le MJ les propose depuis le menu d'action de la cible (ADR 0015).
+- **Grille hexagonale** : les barrières y sont vérifiées avec la même règle du trait entre les centres, après conversion par `gridPointPosition` ; l'éditeur ne trace pas encore de murs sur une telle grille.
+- Une grille invalide ou une case de départ hors de la grille lève `MovementCalculationError`.
+
 ### Résolution
 
 - **`attack`** : `kind` (`melee`, `ranged`, `meleeSpell`, `rangedSpell`), `bonus` (Formula), puis les effets `onHit` et `onMiss`.
