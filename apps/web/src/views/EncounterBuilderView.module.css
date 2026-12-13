@@ -1,0 +1,234 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 88rem;
+  margin: 0 auto;
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (min-width: 64rem) {
+  .layout {
+    grid-template-columns: minmax(24rem, 1.6fr) minmax(18rem, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'encounter bestiary'
+      'difficulty bestiary';
+  }
+
+  .encounter {
+    grid-area: encounter;
+  }
+
+  .difficulty {
+    grid-area: difficulty;
+    align-self: start;
+  }
+
+  .bestiary {
+    grid-area: bestiary;
+  }
+}
+
+.bestiary,
+.encounter,
+.difficulty {
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.cardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.titleIcon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--accent-default);
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+}
+
+.results .row {
+  padding-block: var(--space-2);
+}
+
+.creature {
+  flex-wrap: wrap;
+  row-gap: var(--space-2);
+}
+
+.creature :global(.row__main) {
+  flex-basis: 10rem;
+}
+
+.counter {
+  flex: none;
+}
+
+.creatureActions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@container (max-width: 24rem) {
+  .hideIcon {
+    display: none;
+  }
+}
+
+.hideToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min-size);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-medium);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hideToggle:has(input:checked) {
+  border-color: var(--accent-default);
+  background: var(--accent-soft);
+}
+
+.hideToggle:has(input:focus-visible) {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-gap);
+}
+
+.hideToggle input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent-default);
+}
+
+.hideIcon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--text-muted);
+}
+
+.removeButton {
+  color: var(--state-danger);
+}
+
+.dirty {
+  justify-self: start;
+}
+
+.rating {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  font-weight: 700;
+}
+
+.gauge {
+  position: relative;
+  height: 0.75rem;
+  border-radius: var(--radius-round);
+  background: var(--border-subtle);
+}
+
+.gaugeFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--state-success);
+}
+
+.gaugeFill[data-rating='medium'] {
+  background: var(--state-warning);
+}
+
+.gaugeFill[data-rating='hard'],
+.gaugeFill[data-rating='deadly'] {
+  background: var(--state-danger);
+}
+
+.gaugeMark {
+  position: absolute;
+  top: -0.25rem;
+  bottom: -0.25rem;
+  width: 2px;
+  background: var(--text-primary);
+  transform: translateX(-1px);
+}
+
+.totals {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.totals dt {
+  color: var(--text-muted);
+}
+
+.totals dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.thresholds {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.threshold,
+.reached {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.threshold {
+  color: var(--text-muted);
+}
+
+.reached {
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.thresholdIcon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.reached .thresholdIcon {
+  color: var(--state-success);
+}

@@ -29,6 +29,26 @@ interface MockRollOptions {
   seed?: number;
 }
 
+export type MockDiceMode = 'sequence' | 'random';
+
+let mockDiceMode: MockDiceMode = 'sequence';
+
+export function setMockDiceMode(mode: MockDiceMode): void {
+  mockDiceMode = mode;
+}
+
+function randomInt(min: number, max: number): number {
+  const range = max - min + 1;
+  const limit = Math.floor(0x1_0000_0000 / range) * range;
+  const buffer = new Uint32Array(1);
+  let value: number;
+  do {
+    crypto.getRandomValues(buffer);
+    value = buffer[0] ?? 0;
+  } while (value >= limit);
+  return min + (value % range);
+}
+
 function createRollError(
   detail: string,
   code: string,
@@ -69,6 +89,9 @@ export function createMockRollResult(
       parsed.value,
       {
         nextInt(min, max) {
+          if (mockDiceMode === 'random') {
+            return randomInt(min, max);
+          }
           const value = min + ((sequence * 7 + 3) % (max - min + 1));
           sequence += 1;
           return value;

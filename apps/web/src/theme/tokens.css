@@ -87,12 +87,29 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
+  --space-8: 4rem;
   --radius-small: 0.25rem;
   --radius-medium: 0.5rem;
+  --radius-large: 0.75rem;
   --radius-round: 999px;
 
+  --font-size-h3: 1.25rem;
+  --font-weight-h3: 600;
+  --font-size-lead: 1.0625rem;
+
+  --border-subtle: color-mix(in srgb, var(--border-default) 38%, var(--bg-surface));
+  --bg-hover: color-mix(in srgb, var(--bg-raised) 55%, var(--bg-surface));
+  --accent-soft: color-mix(in srgb, var(--accent-default) 10%, var(--bg-surface));
+  --shadow-color: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --shadow-1: 0 1px 2px var(--shadow-color);
+  --shadow-2: 0 1px 2px var(--shadow-color), 0 8px 24px var(--shadow-color);
+
+  --content-width: 76rem;
+  --content-width-narrow: 46rem;
+  --header-height: 4rem;
+
   --target-min-size: 2.75rem;
-  --control-height: 3rem;
+  --control-height: 2.75rem;
 
   --focus-gap: 2px;
   --focus-ring-width: 3px;
@@ -100,9 +117,20 @@
   --duration-animation: 200ms;
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='clair']) {
+    --shadow-color: color-mix(in srgb, var(--bg-app) 85%, transparent);
+  }
+}
+
+:root[data-theme='table'] {
+  --shadow-color: color-mix(in srgb, var(--bg-app) 85%, transparent);
+}
+
 [data-text-scale='table'] {
   --font-size-h1: 3rem;
   --font-size-h2: 2.25rem;
+  --font-size-h3: 1.875rem;
   --font-size-body: 1.5rem;
   --font-size-caption: 1.25rem;
   --font-size-label: 1.3125rem;

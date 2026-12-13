@@ -6,6 +6,7 @@ import { createMockUserRepository } from '../models/repositories/mockUserReposit
 import {
   createMockUserState,
   MOCK_OTHER_USER,
+  MOCK_USER,
   MOCK_USER_PASSWORD,
 } from '../models/repositories/mockUserState';
 
@@ -37,30 +38,13 @@ describe('mock auth and user repositories', () => {
     );
   });
 
-  it('updates profile details and requires the current password to change email', async () => {
+  it('updates the username only', async () => {
     const state = createMockUserState();
     const userRepository = createMockUserRepository(state);
     const session = createMockSessionRepository(undefined, state);
 
-    await expect(
-      userRepository.updateCurrentUser({ email: 'updated@example.test' }),
-    ).rejects.toMatchObject({
-      problem: {
-        type: '/problems/validation-error',
-        status: 400,
-        errors: [{ field: 'currentPassword', code: 'password_required' }],
-      },
-    });
-
-    const updatedUser = await userRepository.updateCurrentUser({
-      username: 'UpdatedPlayer',
-      email: 'updated@example.test',
-      currentPassword: MOCK_USER_PASSWORD,
-    });
-    expect(updatedUser).toMatchObject({
-      username: 'UpdatedPlayer',
-      email: 'updated@example.test',
-    });
+    const updatedUser = await userRepository.updateCurrentUser({ username: 'UpdatedPlayer' });
+    expect(updatedUser).toMatchObject({ username: 'UpdatedPlayer', email: MOCK_USER.email });
     await expect(session.getCurrentUser()).resolves.toEqual(updatedUser);
   });
 

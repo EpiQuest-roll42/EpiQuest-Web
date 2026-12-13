@@ -2,14 +2,10 @@ import { Outlet } from 'react-router';
 import { Suspense } from 'react';
 import { RouteStatusRegion } from './RouteStatusRegion';
 import { RouteLoadingFallback } from './RouteLoadingFallback';
-import { ThemeToggle } from '../../components/ThemeToggle';
-import { useThemePalette } from '../useThemePalette';
 import logo from '../../assets/Logo.svg';
 import styles from './AuthLayout.module.css';
 
 export function AuthLayout() {
-  const { palette, choosePalette } = useThemePalette();
-
   return (
     <div className={styles.layout}>
       <header className={styles.brand}>
@@ -30,10 +26,9 @@ export function AuthLayout() {
         </Suspense>
       </main>
       <footer className={styles.footer}>
-        <ThemeToggle
-          isTablePalette={palette === 'table'}
-          onToggle={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
-        />
+        <a className={styles.footerLink} href="/a-propos">
+          À propos et mentions légales
+        </a>
       </footer>
     </div>
   );

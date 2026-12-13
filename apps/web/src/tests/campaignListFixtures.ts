@@ -30,5 +30,12 @@ export function createCampaignsWithList(list: CampaignRepository['list']): Campa
     create: unused('create'),
     lookupInvitation: unused('lookupInvitation'),
     join: unused('join'),
+    update: unused('update'),
+    remove: unused('remove'),
+    getInvitation: unused('getInvitation'),
+    listMembers: unused('listMembers'),
+    setMyCharacter: unused('setMyCharacter'),
+    removeMember: unused('removeMember'),
+    leave: unused('leave'),
   };
 }

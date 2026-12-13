@@ -4,10 +4,12 @@ import { ApiError } from './ApiError';
 const PROBLEM_KINDS = {
   400: { type: '/problems/validation-error', title: 'Bad Request' },
   401: { type: '/problems/unauthorized', title: 'Unauthorized' },
+  403: { type: '/problems/forbidden', title: 'Forbidden' },
   404: { type: '/problems/not-found', title: 'Not Found' },
   409: { type: '/problems/conflict', title: 'Conflict' },
   412: { type: '/problems/precondition-failed', title: 'Precondition Failed' },
   413: { type: '/problems/payload-too-large', title: 'Payload Too Large' },
+  415: { type: '/problems/unsupported-media-type', title: 'Unsupported Media Type' },
   428: { type: '/problems/precondition-required', title: 'Precondition Required' },
   429: { type: '/problems/too-many-requests', title: 'Too Many Requests' },
 } as const satisfies Record<number, Pick<Problem, 'type' | 'title'>>;

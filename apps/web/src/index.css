@@ -1,4 +1,6 @@
+@layer base, components;
+
 @import './theme/fonts.css';
 @import './theme/tokens.css';
-@import './theme/base.css';
-@import './theme/components.css';
+@import './theme/base.css' layer(base);
+@import './theme/components.css' layer(components);

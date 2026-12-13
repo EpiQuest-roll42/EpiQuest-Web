@@ -1,16 +1,17 @@
 import { useEffect, useId, useRef } from 'react';
-import { Crown, UserRound } from 'lucide-react';
+import { CalendarClock, Crown, KeyRound, Plus, UserRound, Users } from 'lucide-react';
 import { Button } from '../components/Button';
 import { Form } from '../components/Form';
 import { useRequestedFocus } from '../components/useRequestedFocus';
 import {
   CREATE_CAMPAIGN_PATH,
   campaignPath,
+  campaignPlayersPath,
   campaignPreparationPath,
+  chooseCharacterPath,
   campaignSessionPath,
   characterSheetPath,
   leaveCampaignPath,
-  transferGameMasterPath,
 } from '../viewModels/campaignPaths';
 import { useCampaignList, type CampaignRoleFilter } from '../viewModels/useCampaignList';
 import { useInvitationCodeForm } from '../viewModels/useInvitationCodeForm';
@@ -106,23 +107,27 @@ export function CampaignListView() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <div>
-        <h1 ref={headingRef} className={styles.title} tabIndex={-1}>
-          Mes campagnes
-        </h1>
-        <p className={styles.intro}>
-          Un même compte peut être MJ d'une campagne et joueur dans une autre : le rôle dépend de la
-          campagne.
-        </p>
+      <div className={styles.main}>
+        <div className="page-header">
+          <div className="page-header__text">
+            <h1 ref={headingRef} className="page-header__title" tabIndex={-1}>
+              Mes campagnes
+            </h1>
+            <p className="page-header__description">
+              Un même compte peut être MJ d'une campagne et joueur dans une autre : le rôle dépend
+              de la campagne.
+            </p>
+          </div>
+        </div>
         <p className="visually-hidden" role="status">
           {statusMessage}
         </p>
 
-        <div className={styles.filters} role="group" aria-label="Filtrer par rôle">
+        <div className={`segmented ${styles.filters}`} role="group" aria-label="Filtrer par rôle">
           {ROLE_FILTERS.map((filter) => (
             <Button
               key={filter.value}
-              variant="secondary"
+              variant="ghost"
               pressed={roleFilter === filter.value}
               onClick={() => setRoleFilter(filter.value)}
             >
@@ -143,7 +148,7 @@ export function CampaignListView() {
         ) : null}
 
         {showCampaigns && campaigns.length === 0 ? (
-          <div className={styles.empty}>
+          <div className={`empty-state ${styles.empty}`}>
             <p className={styles.emptyText}>{EMPTY_MESSAGES[roleFilter]}</p>
             <a href="/rejoindre">Rejoindre une campagne</a>
           </div>
@@ -153,35 +158,48 @@ export function CampaignListView() {
           <ul ref={listRef} className={styles.list} aria-label="Liste des campagnes">
             {campaigns.map((campaign) => (
               <li key={campaign.id}>
-                <article className={`card ${styles.card}`}>
-                  <div className={styles.cardHeader}>
+                <article
+                  className={`card ${styles.card} ${campaign.myRole === 'gm' ? '' : styles.cardPlayer}`}
+                >
+                  <div className={styles.cardBody}>
+                    {campaign.myRole === 'gm' ? (
+                      <span className="badge badge--accent">
+                        <Crown aria-hidden="true" />
+                        <span className="visually-hidden">Ton rôle : </span>MJ
+                      </span>
+                    ) : (
+                      <span className="badge badge--ally">
+                        <UserRound aria-hidden="true" />
+                        <span className="visually-hidden">Ton rôle : </span>Joueur
+                      </span>
+                    )}
                     <h2 className={styles.cardTitle}>
                       <a className={styles.cardTitleLink} href={campaignPath(campaign.id)}>
                         {campaign.name}
                       </a>
                     </h2>
-                    {campaign.myRole === 'gm' ? (
-                      <span className={styles.badge}>
-                        <Crown className={styles.badgeIcon} aria-hidden="true" />
-                        <span className="visually-hidden">Ton rôle : </span>MJ
+                    <p className={styles.meta}>
+                      <Users className={styles.metaIcon} aria-hidden="true" />
+                      MJ : {campaign.gm.username} · {playerCountLabel(campaign.playerCount)}
+                    </p>
+                    {campaign.myCharacter ? (
+                      <p className={styles.meta}>
+                        <UserRound className={styles.metaIcon} aria-hidden="true" />
+                        <span className={styles.metaText}>
+                          Personnage : {campaign.myCharacter.name}
+                        </span>
+                      </p>
+                    ) : null}
+                    <p className={styles.meta}>
+                      <CalendarClock className={styles.metaIcon} aria-hidden="true" />
+                      <span>
+                        Mis à jour le{' '}
+                        <time dateTime={campaign.updatedAt}>
+                          {updatedAtFormat.format(new Date(campaign.updatedAt))}
+                        </time>
                       </span>
-                    ) : (
-                      <span className={`${styles.badge} ${styles.badgePlayer}`}>
-                        <UserRound className={styles.badgeIcon} aria-hidden="true" />
-                        <span className="visually-hidden">Ton rôle : </span>Joueur
-                        {campaign.myCharacter ? ` · ${campaign.myCharacter.name}` : null}
-                      </span>
-                    )}
+                    </p>
                   </div>
-                  <p className={styles.meta}>
-                    MJ : {campaign.gm.username} · {playerCountLabel(campaign.playerCount)}
-                  </p>
-                  <p className={styles.detail}>
-                    Mis à jour le{' '}
-                    <time dateTime={campaign.updatedAt}>
-                      {updatedAtFormat.format(new Date(campaign.updatedAt))}
-                    </time>
-                  </p>
                   {campaign.myRole === 'gm' ? (
                     <>
                       <div className={styles.cardActions}>
@@ -196,10 +214,12 @@ export function CampaignListView() {
                           Préparer <span className="visually-hidden">({campaign.name})</span>
                         </a>
                       </div>
-                      <a className={styles.cardLink} href={transferGameMasterPath(campaign.id)}>
-                        Transférer le rôle de MJ…{' '}
-                        <span className="visually-hidden">({campaign.name})</span>
-                      </a>
+                      <div className={styles.cardFooter}>
+                        <a className={styles.cardLink} href={campaignPlayersPath(campaign.id)}>
+                          Inviter des joueurs{' '}
+                          <span className="visually-hidden">({campaign.name})</span>
+                        </a>
+                      </div>
                     </>
                   ) : (
                     <>
@@ -214,20 +234,28 @@ export function CampaignListView() {
                           </a>
                         ) : null}
                         <a
-                          className="button button--secondary"
+                          className={`button ${campaign.myCharacter ? 'button--secondary' : 'button--primary'}`}
                           href={campaignSessionPath(campaign.id)}
                         >
                           Rejoindre la partie{' '}
                           <span className="visually-hidden">({campaign.name})</span>
                         </a>
                       </div>
-                      <a
-                        className={`${styles.cardLink} ${styles.cardLinkMuted}`}
-                        href={leaveCampaignPath(campaign.id)}
-                      >
-                        Quitter la campagne…{' '}
-                        <span className="visually-hidden">({campaign.name})</span>
-                      </a>
+                      <div className={styles.cardFooter}>
+                        <a className={styles.cardLink} href={chooseCharacterPath(campaign.id)}>
+                          {campaign.myCharacter
+                            ? 'Changer de personnage'
+                            : 'Choisir mon personnage'}{' '}
+                          <span className="visually-hidden">({campaign.name})</span>
+                        </a>
+                        <a
+                          className={`${styles.cardLink} ${styles.cardLinkMuted}`}
+                          href={leaveCampaignPath(campaign.id)}
+                        >
+                          Quitter la campagne…{' '}
+                          <span className="visually-hidden">({campaign.name})</span>
+                        </a>
+                      </div>
                     </>
                   )}
                 </article>
@@ -256,9 +284,14 @@ export function CampaignListView() {
 
       <aside className={styles.aside}>
         <section className={`card ${styles.panel}`} aria-labelledby={joinTitleId}>
-          <h2 id={joinTitleId} className={styles.panelTitle}>
-            Rejoindre une campagne
-          </h2>
+          <div className={styles.panelHeading}>
+            <span className={styles.panelIcon} aria-hidden="true">
+              <KeyRound />
+            </span>
+            <h2 id={joinTitleId} className={styles.panelTitle}>
+              Rejoindre une campagne
+            </h2>
+          </div>
           <p className="note">
             Entre le code ou ouvre le lien envoyé par ton MJ. Tu y entres comme joueur.
           </p>
@@ -276,9 +309,14 @@ export function CampaignListView() {
         </section>
 
         <section className={`card ${styles.panel}`} aria-labelledby={createTitleId}>
-          <h2 id={createTitleId} className={styles.panelTitle}>
-            Passer MJ
-          </h2>
+          <div className={styles.panelHeading}>
+            <span className={styles.panelIcon} aria-hidden="true">
+              <Plus />
+            </span>
+            <h2 id={createTitleId} className={styles.panelTitle}>
+              Passer MJ
+            </h2>
+          </div>
           <p className="note">
             Crée ta propre campagne : tu en deviens le MJ, sans perdre tes personnages joueurs
             ailleurs.

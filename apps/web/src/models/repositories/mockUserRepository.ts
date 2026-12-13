@@ -4,7 +4,6 @@ import { clone, mockApiError } from './mockApi';
 import type { UserRepository } from './UserRepository';
 import {
   createMockUserState,
-  findMockUserByEmail,
   findMockUserByUsername,
   getCurrentMockUser,
   type MockUserState,
@@ -36,30 +35,6 @@ export function createMockUserRepository(
       const instance = '/users/me';
       const account = requireCurrentAccount(instance);
 
-      if (
-        input.email !== undefined &&
-        input.email.toLowerCase() !== account.user.email.toLowerCase()
-      ) {
-        if (input.currentPassword === undefined) {
-          throw mockApiError(
-            400,
-            'A current password is required to change the email address.',
-            instance,
-            [{ field: 'currentPassword', code: 'password_required' }],
-          );
-        }
-        if (input.currentPassword !== account.password) {
-          throw createInvalidCredentialsError(instance);
-        }
-      }
-
-      const emailOwner =
-        input.email === undefined ? undefined : findMockUserByEmail(state, input.email);
-      if (emailOwner !== undefined && emailOwner.user.id !== account.user.id) {
-        throw mockApiError(409, 'The email address is already in use.', instance, [
-          { field: 'email', code: 'already_taken' },
-        ]);
-      }
       const usernameOwner =
         input.username === undefined ? undefined : findMockUserByUsername(state, input.username);
       if (usernameOwner !== undefined && usernameOwner.user.id !== account.user.id) {
@@ -71,7 +46,6 @@ export function createMockUserRepository(
       account.user = {
         ...account.user,
         ...(input.username === undefined ? {} : { username: input.username }),
-        ...(input.email === undefined ? {} : { email: input.email }),
       };
       return clone(account.user);
     },

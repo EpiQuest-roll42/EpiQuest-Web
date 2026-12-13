@@ -25,7 +25,12 @@ export const MOCK_DEMO_IDS = {
   longNamesPlayerCampaign: '00000000-0000-4000-8100-000000000002',
   soloCharacter: '00000000-0000-4000-8200-000000000001',
   longNameCharacter: '00000000-0000-4000-8200-000000000002',
+  draftCharacter: '00000000-0000-4000-8200-000000000003',
   joinableCampaign: '00000000-0000-4000-8400-000000000001',
+  arwen: '00000000-0000-4000-8500-000000000001',
+  borin: '00000000-0000-4000-8500-000000000002',
+  arwenPlayer: '00000000-0000-4000-8600-000000000001',
+  borinPlayer: '00000000-0000-4000-8600-000000000002',
 } satisfies Record<string, Id>;
 
 export const MOCK_DEMO_CAMPAIGN_NAMES = {
@@ -57,7 +62,7 @@ export const MOCK_DEMO_CHARACTER: CharacterBrief = {
   id: MOCK_DEMO_IDS.character,
   name: 'Mira',
   status: 'active',
-  level: 1,
+  level: 3,
   species: { id: 'mock-human', name: 'Voyageur' },
   class: { id: 'mock-guardian', name: 'Gardien' },
 };
@@ -66,13 +71,23 @@ export const MOCK_DEMO_SOLO_CHARACTER: CharacterBrief = {
   ...MOCK_DEMO_CHARACTER,
   id: MOCK_DEMO_IDS.soloCharacter,
   name: 'Tobin',
+  level: 1,
+  species: { id: 'mock-tidekin', name: 'Enfant des marées' },
+  class: { id: 'mock-weaver', name: 'Tisse-sort' },
 };
 
 export const MOCK_DEMO_LONG_NAME_CHARACTER: CharacterBrief = {
   ...MOCK_DEMO_CHARACTER,
+  level: 1,
   id: MOCK_DEMO_IDS.longNameCharacter,
   name: "Aldérick Fendlebrume de la Haute-Tour d'Ivoire et des Marais",
 };
+
+export const MOCK_DEMO_DRAFT_CHARACTER = {
+  id: MOCK_DEMO_IDS.draftCharacter,
+  name: 'Isolde',
+  level: 1,
+} as const;
 
 export const MOCK_DEMO_CAMPAIGN_CHARACTERS: readonly {
   character: CharacterBrief;
@@ -92,5 +107,33 @@ export const MOCK_DEMO_CAMPAIGN_CHARACTERS: readonly {
       id: MOCK_DEMO_IDS.longNamesPlayerCampaign,
       name: MOCK_DEMO_CAMPAIGN_NAMES.longNamesPlayer,
     },
+  },
+];
+
+export const MOCK_DEMO_GAME_MASTER_PARTY: readonly {
+  character: CharacterBrief;
+  owner: UserPublic;
+}[] = [
+  {
+    character: {
+      id: MOCK_DEMO_IDS.arwen,
+      name: 'Arwen',
+      status: 'active',
+      level: 3,
+      species: { id: 'mock-sylvan', name: 'Sylvain des cimes' },
+      class: { id: 'mock-pathfinder', name: 'Éclaireur' },
+    },
+    owner: { id: MOCK_DEMO_IDS.arwenPlayer, username: 'Lysandre' },
+  },
+  {
+    character: {
+      id: MOCK_DEMO_IDS.borin,
+      name: 'Borin',
+      status: 'active',
+      level: 3,
+      species: { id: 'mock-stoneborn', name: 'Né-de-pierre' },
+      class: { id: 'mock-cantor', name: 'Chantre' },
+    },
+    owner: { id: MOCK_DEMO_IDS.borinPlayer, username: 'Brannoc' },
   },
 ];

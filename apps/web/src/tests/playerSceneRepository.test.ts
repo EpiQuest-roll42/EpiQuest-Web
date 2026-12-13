@@ -2,9 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { createHttpPlayerSceneRepository } from '../models/repositories/httpPlayerSceneRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
+import { createMockTableState } from '../models/repositories/mockTableState';
 import { createTestApiClient, jsonResponse, stubFetch, TEST_API_URL } from './httpFixtures';
 
 describe('player scene repositories', () => {
+  it('projects the shared table for the display, without its hidden creatures', async () => {
+    const state = createMockTableState();
+    const repository = createMockPlayerSceneRepository(state);
+
+    const scene = await repository.getScene(MOCK_DEMO_IDS.gameMasterCampaign, 'display-token');
+
+    expect(scene).toMatchObject({ view: 'party', round: 3, document: { view: 'party' } });
+    expect(JSON.stringify(scene)).not.toContain('Rat des cendres');
+    expect(JSON.stringify(scene)).not.toContain('gmNotes');
+    await expect(repository.getScene('unknown-campaign', 'display-token')).rejects.toMatchObject({
+      problem: { status: 404 },
+    });
+  });
+
   it('returns a party-only initiative in the mock repository', async () => {
     const repository = createMockPlayerSceneRepository();
 

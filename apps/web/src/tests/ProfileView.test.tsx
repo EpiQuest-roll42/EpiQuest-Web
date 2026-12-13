@@ -1,18 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RouteStatusProvider } from '../app/RouteStatusProvider';
-import { RouteStatusRegion } from '../app/layout/RouteStatusRegion';
 import { ProfileView } from '../views/ProfileView';
 import {
-  USERNAME_SAVED_MESSAGE,
   useProfile,
+  type ProfileCharacter,
   type ProfileScreenState,
 } from '../viewModels/useProfile';
-import { USERNAME_HELP } from '../viewModels/usernameRules';
 import { expectNoAxeViolationsInBothPalettes } from './axeHelpers';
-import { TEST_USER as user } from './fixtures';
-import { renderWithProviders } from './renderRoute';
+import { TEST_USER } from './fixtures';
 
 vi.mock('../viewModels/useProfile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../viewModels/useProfile')>()),
@@ -21,16 +17,35 @@ vi.mock('../viewModels/useProfile', async (importOriginal) => ({
 
 const mockedUseProfile = vi.mocked(useProfile);
 
+const MIRA: ProfileCharacter = {
+  id: '00000000-0000-4000-8000-000000000021',
+  name: 'Mira',
+  summary: 'Haut-elfe · Rôdeuse · niveau 3',
+  campaign: 'Les Brumes du Nord',
+  isDraft: false,
+  sheetPath: '/personnages/00000000-0000-4000-8000-000000000021',
+};
+
+const TOBIN: ProfileCharacter = {
+  id: '00000000-0000-4000-8000-000000000022',
+  name: 'Tobin',
+  summary: 'niveau 1',
+  campaign: 'Sans campagne',
+  isDraft: true,
+  sheetPath: '/personnages/00000000-0000-4000-8000-000000000022',
+};
+
 function profile(overrides: Partial<ProfileScreenState> = {}): ProfileScreenState {
   return {
-    user,
-    username: 'RolePlayMaster',
-    setUsername: vi.fn(),
-    usernameError: null,
-    formError: null,
-    isSaving: false,
-    focusRequest: null,
-    saveUsername: vi.fn(),
+    user: TEST_USER,
+    characters: [MIRA, TOBIN],
+    isLoadingCharacters: false,
+    charactersError: null,
+    retryCharacters: vi.fn(),
+    hasMoreCharacters: false,
+    isLoadingMoreCharacters: false,
+    loadMoreError: null,
+    loadMoreCharacters: vi.fn(),
     ...overrides,
   };
 }
@@ -40,8 +55,8 @@ function renderView(state: ProfileScreenState) {
   return render(<ProfileView />);
 }
 
-function usernameField() {
-  return screen.getByRole('textbox', { name: /Pseudo/ });
+function charactersSection() {
+  return screen.getByRole('region', { name: 'Mes personnages' });
 }
 
 beforeEach(() => {
@@ -49,71 +64,86 @@ beforeEach(() => {
 });
 
 describe('ProfileView', () => {
-  it('shows the username, the email address and the account creation date', () => {
+  it('shows the username, the membership date and a link to edit the profile', () => {
     renderView(profile());
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Profil' })).toBeVisible();
-    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
-      'Pseudo',
-      'Adresse e-mail',
-      'Membre depuis',
-    ]);
-    expect(screen.getAllByRole('definition').map((definition) => definition.textContent)).toEqual([
-      'RolePlayMaster',
-      'roleplaymaster@example.test',
-      'octobre 2026',
-    ]);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Profil de RolePlayMaster' }),
+    ).toBeVisible();
     expect(screen.getByText('octobre 2026')).toHaveAttribute('datetime', '2026-10-02T18:15:00Z');
+    expect(screen.getByText(/Membre depuis/)).toHaveTextContent('Membre depuis octobre 2026');
+    expect(screen.getByRole('link', { name: 'Modifier le profil' })).toHaveAttribute(
+      'href',
+      '/parametres',
+    );
   });
 
-  it('prefills the username field, with its purpose and the rules of the contract', () => {
+  it('lists the characters with their summary, campaign and a link to their sheet', () => {
     renderView(profile());
 
-    expect(usernameField()).toHaveValue('RolePlayMaster');
-    expect(usernameField()).toBeRequired();
-    expect(usernameField()).toHaveAttribute('autocomplete', 'username');
-    expect(usernameField()).toHaveAccessibleDescription(USERNAME_HELP);
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeVisible();
+    const items = within(charactersSection()).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(within(items[0]!).getByRole('heading', { level: 3, name: 'Mira' })).toBeVisible();
+    expect(items[0]).toHaveTextContent('Haut-elfe · Rôdeuse · niveau 3 · Les Brumes du Nord');
+    expect(screen.getByRole('link', { name: 'Fiche de Mira' })).toHaveAttribute(
+      'href',
+      MIRA.sheetPath,
+    );
+    expect(within(items[0]!).queryByText('Brouillon')).not.toBeInTheDocument();
   });
 
-  it('passes what is typed to the ViewModel and saves with Enter', async () => {
+  it('marks a draft in words and shows a character without campaign', () => {
+    renderView(profile());
+
+    const tobin = within(charactersSection()).getAllByRole('listitem')[1]!;
+    expect(within(tobin).getByText('Brouillon')).toBeVisible();
+    expect(tobin).toHaveTextContent('niveau 1 · Sans campagne');
+    expect(screen.getByRole('link', { name: 'Fiche de Tobin' })).toBeVisible();
+  });
+
+  it('offers to create a new character', () => {
+    renderView(profile());
+
+    expect(
+      within(charactersSection()).getByRole('link', { name: 'Créer un personnage' }),
+    ).toHaveAttribute('href', '/personnages/nouveau');
+  });
+
+  it('says when there is no character yet', () => {
+    renderView(profile({ characters: [] }));
+
+    expect(
+      within(charactersSection()).getByText("Vous n'avez pas encore de personnage."),
+    ).toBeVisible();
+    expect(within(charactersSection()).queryByRole('list')).not.toBeInTheDocument();
+  });
+
+  it('shows the loading of the characters', () => {
+    renderView(profile({ characters: [], isLoadingCharacters: true }));
+
+    expect(screen.getByText('Chargement de vos personnages…')).toBeVisible();
+    expect(screen.queryByText("Vous n'avez pas encore de personnage.")).not.toBeInTheDocument();
+  });
+
+  it('shows the error and retries on demand', async () => {
     const user = userEvent.setup();
-    const state = profile({ username: '' });
+    const state = profile({ characters: [], charactersError: 'Impossible de charger.' });
     renderView(state);
 
-    await user.type(usernameField(), 'N');
-    await user.keyboard('{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('Impossible de charger.');
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }));
 
-    expect(state.setUsername).toHaveBeenCalledWith('N');
-    expect(state.saveUsername).toHaveBeenCalledTimes(1);
+    expect(state.retryCharacters).toHaveBeenCalledTimes(1);
   });
 
-  it('ties the error to the field, which takes the focus', () => {
-    renderView(
-      profile({
-        username: 'CapitaineAzur',
-        usernameError: 'Ce pseudo est déjà utilisé.',
-        focusRequest: { target: 'username' },
-      }),
-    );
+  it('loads more characters on demand', async () => {
+    const user = userEvent.setup();
+    const state = profile({ hasMoreCharacters: true });
+    renderView(state);
 
-    expect(usernameField()).toHaveAttribute('aria-invalid', 'true');
-    expect(usernameField()).toHaveAccessibleDescription(
-      `${USERNAME_HELP} Ce pseudo est déjà utilisé.`,
-    );
-    expect(usernameField()).toHaveFocus();
-  });
+    await user.click(screen.getByRole('button', { name: 'Afficher plus de personnages' }));
 
-  it('moves the focus to the message of the form', () => {
-    renderView(
-      profile({
-        formError: 'Trop de tentatives, réessayez plus tard.',
-        focusRequest: { target: 'form' },
-      }),
-    );
-
-    expect(screen.getByRole('alert')).toHaveTextContent('Trop de tentatives');
-    expect(screen.getByRole('alert')).toHaveFocus();
+    expect(state.loadMoreCharacters).toHaveBeenCalledTimes(1);
   });
 
   it('does not move the focus when the screen opens', () => {
@@ -122,44 +152,14 @@ describe('ProfileView', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('marks Enregistrer as busy while saving', () => {
-    renderView(profile({ isSaving: true }));
-
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-  });
-
-  it('announces the saved username in the status region of the page', async () => {
-    const actual = await vi.importActual<typeof import('../viewModels/useProfile')>(
-      '../viewModels/useProfile',
-    );
-    mockedUseProfile.mockImplementation(actual.useProfile);
-    const keyboard = userEvent.setup();
-    renderWithProviders(
-      <RouteStatusProvider>
-        <RouteStatusRegion />
-        <ProfileView />
-      </RouteStatusProvider>,
-    );
-    await waitFor(() => expect(usernameField()).toHaveValue('RolePlayMaster'));
-
-    await keyboard.clear(usernameField());
-    await keyboard.type(usernameField(), 'NouveauPseudo{Enter}');
-
-    expect(await screen.findByText(USERNAME_SAVED_MESSAGE)).toHaveAttribute('role', 'status');
-    expect(screen.getAllByRole('definition')[0]).toHaveTextContent('NouveauPseudo');
-  });
-
-  it('has no axe violation, with or without an error', async () => {
+  it('has no axe violation, with characters, without and with an error', async () => {
     const { container } = renderView(profile());
     await expectNoAxeViolationsInBothPalettes(container);
 
     mockedUseProfile.mockReturnValue(
-      profile({ usernameError: 'Ce pseudo est déjà utilisé.', formError: 'Erreur' }),
+      profile({ characters: [], charactersError: 'Erreur', hasMoreCharacters: true }),
     );
-    const withErrors = render(<ProfileView />);
-    await expectNoAxeViolationsInBothPalettes(withErrors.container);
+    const withError = render(<ProfileView />);
+    await expectNoAxeViolationsInBothPalettes(withError.container);
   });
 });

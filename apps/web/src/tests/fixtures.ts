@@ -9,11 +9,25 @@ import type { AuthRepository } from '../models/repositories/AuthRepository';
 import { ApiError } from '../models/repositories/ApiError';
 import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
+import { createMockCharacterRepository } from '../models/repositories/mockCharacterRepository';
 import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
+import { createMockEncounterRepository } from '../models/repositories/mockEncounterRepository';
+import { createMockMapRepository } from '../models/repositories/mockMapRepository';
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockPlayerSceneRepository } from '../models/repositories/mockPlayerSceneRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
+import { createMockSrdRepository } from '../models/repositories/mockSrdRepository';
 import { createMockUserRepository } from '../models/repositories/mockUserRepository';
+import {
+  createMockCampaignSessionRepository,
+  createMockCombatRepository,
+  createMockDocumentRepository,
+  createMockJournalRepository,
+  createMockPreparationRepositories,
+  createMockSceneRepository,
+  createMockTableDiceRepository,
+} from '../models/repositories/mockTableRepositories';
+import { createMockTableState, isCharacterInCombat } from '../models/repositories/mockTableState';
 import type { Repositories } from '../models/repositories/Repositories';
 
 export const TEST_USER: CurrentUser = {
@@ -56,13 +70,29 @@ export function createTestRepositories(overrides: Partial<Repositories> = {}): R
   const replaced = Object.fromEntries(
     Object.entries(overrides).filter(([, repository]) => repository !== undefined),
   );
+  const tableState = createMockTableState();
+  const characters = createMockCharacterRepository();
+  tableState.syncCharacter = (characterId, live) => characters.syncFromTable(characterId, live);
+  characters.setCombatLookup((characterId) => isCharacterInCombat(tableState, characterId));
+  const campaigns = createMockCampaignRepository({ characters });
   return {
     auth: createMockAuthRepository(),
-    campaigns: createMockCampaignRepository(),
+    campaigns,
+    campaignSessions: createMockCampaignSessionRepository(tableState),
+    characters,
+    combats: createMockCombatRepository(tableState),
+    dice: createMockTableDiceRepository(tableState),
     displaySessions: createMockDisplaySessionRepository(),
-    playerRolls: createMockPlayerRollRepository(),
-    playerScenes: createMockPlayerSceneRepository(),
+    documents: createMockDocumentRepository(tableState),
+    encounters: createMockEncounterRepository(tableState),
+    maps: createMockMapRepository(tableState),
+    journal: createMockJournalRepository(tableState),
+    ...createMockPreparationRepositories(tableState),
+    playerRolls: createMockPlayerRollRepository(tableState),
+    playerScenes: createMockPlayerSceneRepository(tableState),
+    scenes: createMockSceneRepository(tableState),
     session: createMockSessionRepository(),
+    srd: createMockSrdRepository(),
     users: createMockUserRepository(),
     ...replaced,
   };

@@ -6,7 +6,11 @@ import type { RouteStatusContextValue } from './routeStatusContext';
 export function RouteStatusProvider({ children }: PropsWithChildren) {
   const [statuses, setStatuses] = useState<Map<symbol, string>>(() => new Map());
   const setMessage = useCallback((owner: symbol, message: string) => {
-    setStatuses((current) => new Map(current).set(owner, message));
+    setStatuses((current) => {
+      const next = new Map(current);
+      next.delete(owner);
+      return next.set(owner, message);
+    });
   }, []);
   const clearMessage = useCallback((owner: symbol) => {
     setStatuses((current) => {

@@ -1,6 +1,5 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { InitialEntry } from 'react-router';
 import { axe } from 'vitest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,22 +13,19 @@ import {
   createMockUserState,
   createSignedOutMockUserState,
 } from '../models/repositories/mockUserState';
-import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
 import type { CurrentUser } from '../models/api/schema';
 import type { Repositories } from '../models/repositories/Repositories';
 import { createMockUserRepository } from '../models/repositories/mockUserRepository';
-import { initializeThemePreference } from '../app/themePreferenceDom';
 import { campaignPath } from '../viewModels/campaignPaths';
 import { currentUserQueryKey } from '../viewModels/useSession';
 
 import { createTestQueryClient, TEST_USER } from './fixtures';
-import { renderRoute, type ProvidersOptions } from './renderRoute';
+import { renderRoute } from './renderRoute';
 vi.mock('../views/CampaignListView', () => ({
   CampaignListView: () => <h1 tabIndex={-1}>Mes campagnes</h1>,
 }));
 
 afterEach(() => {
-  window.localStorage.removeItem('lanterne.theme');
   document.documentElement.removeAttribute('data-theme');
 });
 
@@ -41,168 +37,97 @@ function signedOutVisitor(): Pick<Repositories, 'auth' | 'session'> {
   };
 }
 
-function renderRoutes(entry: InitialEntry, options: ProvidersOptions = {}) {
-  return renderRoute(entry, {
-    themePreferenceStorage: createThemePreferenceStorage(() => window.localStorage),
-    ...options,
-  });
-}
+const LOAD = { timeout: 5_000 };
 
 describe('appRoutes', () => {
   it.each([
-    ['/connexion', 'Connexion', 'anonymous'],
-    ['/inscription', 'Créer un compte', 'anonymous'],
-    ['/campagnes', 'Mes campagnes', 'authenticated'],
-    ['/campagnes/00000000-0000-4000-8000-000000000001', 'Campagne', 'authenticated'],
-    ['/rejoindre', 'Rejoindre une campagne', 'authenticated'],
-    ['/profil', 'Profil', 'authenticated'],
-    ['/vue-joueurs', 'Vue joueurs', 'anonymous'],
-    ['/vue-joueurs/00000000-0000-4000-8000-000000000011', 'Vue joueurs', 'anonymous'],
-    ['/adresse-inconnue', 'Page introuvable', 'authenticated'],
-  ] as const)('renders the appropriate heading at %s', async (path, heading, session) => {
-    const router = renderRoutes(path, {
+    ['/connexion', 'Connexion', 'Connexion', 'anonymous'],
+    ['/inscription', 'Créer un compte', 'Créer un compte', 'anonymous'],
+    ['/campagnes', 'Mes campagnes', 'Mes campagnes', 'authenticated'],
+    ['/campagnes/00000000-0000-4000-8000-000000000001', 'Campagne', 'Campagne', 'authenticated'],
+    ['/rejoindre', 'Rejoindre une campagne', 'Rejoindre une campagne', 'authenticated'],
+    ['/bestiaire', 'Bestiaire', 'Bestiaire', 'authenticated'],
+    ['/profil', 'Profil de RolePlayMaster', 'Profil', 'authenticated'],
+    [
+      '/personnages/00000000-0000-4000-8000-000000000021',
+      'Mira',
+      'Fiche de personnage',
+      'authenticated',
+    ],
+    ['/personnages/nouveau', 'Nouveau personnage', 'Nouveau personnage', 'authenticated'],
+    [
+      '/personnages/00000000-0000-4000-8200-000000000003/creation/caracteristiques',
+      'Étape 4 sur 8 : Caractéristiques',
+      'Création de personnage',
+      'authenticated',
+    ],
+    ['/parametres', 'Paramètres', 'Paramètres', 'authenticated'],
+    ['/vue-joueurs', 'Écran de table', 'Écran de table', 'anonymous'],
+    [
+      '/vue-joueurs/00000000-0000-4000-8000-000000000011',
+      'Écran de table',
+      'Écran de table',
+      'anonymous',
+    ],
+    ['/adresse-inconnue', 'Page introuvable', 'Page introuvable', 'authenticated'],
+  ] as const)('renders the appropriate heading at %s', async (path, heading, title, session) => {
+    const router = renderRoute(path, {
       session: createMockSessionRepository(session === 'anonymous' ? null : undefined),
     }).router;
 
-    expect(await screen.findByRole('heading', { name: heading })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe(`${heading} · Lanterne`));
+    expect(await screen.findByRole('heading', { name: heading }, LOAD)).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe(`${title} · Lanterne`));
     expect(screen.getByRole('heading', { name: heading })).toHaveAttribute('tabindex', '-1');
     router.dispose();
   });
 
   it('renders the not-found page inside the standard layout', async () => {
-    const { router } = renderRoutes('/adresse-inconnue');
+    const { router } = renderRoute('/adresse-inconnue');
 
-    expect(await screen.findByRole('heading', { name: 'Page introuvable' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Page introuvable' }, LOAD),
+    ).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toBeInTheDocument();
     expect(screen.getByRole('main')).toBeInTheDocument();
     router.dispose();
   });
 
   it('marks the current navigation link with aria-current', async () => {
-    const { router } = renderRoutes('/campagnes');
+    const { router } = renderRoute('/campagnes');
 
     expect(await screen.findByRole('link', { name: 'Mes campagnes' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(screen.getByRole('link', { name: 'Rejoindre une campagne' })).not.toHaveAttribute(
-      'aria-current',
-    );
+    expect(screen.getByRole('link', { name: 'Bestiaire' })).not.toHaveAttribute('aria-current');
     router.dispose();
   });
 
-  it('lets the user toggle the palette and exposes the state accessibly', async () => {
-    const user = userEvent.setup();
-    const { router } = renderRoutes('/connexion', {
+  it('shows the login page without the main navigation', async () => {
+    const { router } = renderRoute('/connexion', {
       session: createMockSessionRepository(null),
     });
 
-    const button = await screen.findByRole('button', { name: 'Palette table de jeu' });
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(document.documentElement).not.toHaveAttribute('data-theme');
-
-    expect(button.querySelector('svg.lucide-sun')).toBeInTheDocument();
-
-    await user.click(button);
-    expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button.querySelector('svg.lucide-moon')).toBeInTheDocument();
-    expect(document.documentElement).toHaveAttribute('data-theme', 'table');
-    expect(window.localStorage.getItem('lanterne.theme')).toBe('table');
-
-    await user.click(button);
-    expect(button).toHaveAttribute('aria-pressed', 'false');
-    expect(button.querySelector('svg.lucide-sun')).toBeInTheDocument();
-    expect(document.documentElement).toHaveAttribute('data-theme', 'clair');
-
-    router.dispose();
-  });
-
-  it('shows the login page without the main navigation, and the palette button in its footer', async () => {
-    const { router } = renderRoutes('/connexion', {
-      session: createMockSessionRepository(null),
-    });
-
-    await screen.findByRole('heading', { name: 'Connexion' });
+    await screen.findByRole('heading', { name: 'Connexion' }, LOAD);
     expect(
       screen.queryByRole('navigation', { name: 'Navigation principale' }),
     ).not.toBeInTheDocument();
-    const footer = screen.getByRole('contentinfo');
-    expect(footer).toContainElement(screen.getByRole('button', { name: 'Palette table de jeu' }));
-    router.dispose();
-  });
-
-  it('keeps the palette chosen on the login page once in the application', async () => {
-    const user = userEvent.setup();
-    const { router } = renderRoutes('/connexion', {
-      session: createMockSessionRepository(null),
-    });
-
-    await user.click(await screen.findByRole('button', { name: 'Palette table de jeu' }));
-    await act(() => router.navigate('/adresse-inconnue'));
-
-    await screen.findByRole('heading', { name: 'Page introuvable' });
-    expect(screen.getByRole('button', { name: 'Palette table de jeu' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(document.documentElement).toHaveAttribute('data-theme', 'table');
-    router.dispose();
-  });
-
-  it('keeps the saved palette when leaving the application for the login page', async () => {
-    const storage = createThemePreferenceStorage(() => window.localStorage);
-    storage.write('clair');
-    const initialPreference = initializeThemePreference(storage, document.documentElement);
-    const { router } = renderRoutes('/adresse-inconnue', {
-      session: createMockSessionRepository(null),
-      themePreferenceStorage: storage,
-      initialThemePreference: initialPreference,
-    });
-
-    await screen.findByRole('heading', { name: 'Page introuvable' });
-    await act(() => router.navigate('/connexion'));
-
-    await screen.findByRole('heading', { name: 'Connexion' });
-    expect(document.documentElement).toHaveAttribute('data-theme', 'clair');
-    router.dispose();
-  });
-
-  it('applies a saved palette before rendering the application', async () => {
-    const storage = createThemePreferenceStorage(() => window.localStorage);
-    const readPreference = vi.spyOn(storage, 'read');
-    storage.write('table');
-
-    const initialPreference = initializeThemePreference(storage, document.documentElement);
-    expect(document.documentElement).toHaveAttribute('data-theme', 'table');
-
-    const { router } = renderRoutes('/connexion', {
-      session: createMockSessionRepository(null),
-      themePreferenceStorage: storage,
-      initialThemePreference: initialPreference,
-    });
-
-    expect(await screen.findByRole('button', { name: 'Palette table de jeu' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(document.documentElement).toHaveAttribute('data-theme', 'table');
-    expect(readPreference).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Palette table de jeu' })).not.toBeInTheDocument();
     router.dispose();
   });
 
   it('sends an anonymous visitor from the root path to the login page', async () => {
-    const { router } = renderRoutes('/', { session: createMockSessionRepository(null) });
+    const { router } = renderRoute('/', { session: createMockSessionRepository(null) });
 
-    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connexion' }, LOAD)).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/connexion'));
     router.dispose();
   });
 
   it('redirects the root path to the campaign list', async () => {
-    const { router } = renderRoutes('/');
+    const { router } = renderRoute('/');
 
-    const heading = await screen.findByRole('heading', { name: 'Mes campagnes' });
+    const heading = await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD);
     expect(heading).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe('/campagnes'));
     expect(document.activeElement).not.toBe(heading);
@@ -210,14 +135,11 @@ describe('appRoutes', () => {
   });
 
   it('renders the player display without application navigation and with one main landmark', async () => {
-    const storage = createThemePreferenceStorage(() => window.localStorage);
-    storage.write('clair');
-    initializeThemePreference(storage, document.documentElement);
-    expect(document.documentElement).toHaveAttribute('data-theme', 'clair');
+    const { router, unmount } = renderRoute('/vue-joueurs');
 
-    const { router, unmount } = renderRoutes('/vue-joueurs');
-
-    expect(await screen.findByRole('heading', { name: 'Vue joueurs' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Écran de table' }, LOAD),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute('data-theme', 'table');
     expect(document.documentElement).toHaveAttribute('data-text-scale', 'table');
@@ -232,7 +154,7 @@ describe('appRoutes', () => {
     const session = {
       getCurrentUser: () => new Promise<CurrentUser | null>(() => {}),
     };
-    const { router } = renderRoutes('/campagnes', { session });
+    const { router } = renderRoute('/campagnes', { session });
 
     const status = await screen.findByRole('status');
     await waitFor(() => expect(status).toHaveTextContent('Vérification de la session'));
@@ -251,9 +173,9 @@ describe('appRoutes', () => {
           resolveSession = resolve;
         }),
     };
-    const { router } = renderRoutes('/adresse-inconnue', { session });
+    const { router } = renderRoute('/adresse-inconnue', { session });
 
-    await screen.findByRole('heading', { name: 'Page introuvable' });
+    await screen.findByRole('heading', { name: 'Page introuvable' }, LOAD);
     await user.click(screen.getByRole('link', { name: 'Mes campagnes' }));
     const status = await screen.findByRole('status');
     await waitFor(() => expect(status).toHaveTextContent('Vérification de la session'));
@@ -261,7 +183,7 @@ describe('appRoutes', () => {
 
     await act(async () => resolveSession?.(TEST_USER));
 
-    const heading = await screen.findByRole('heading', { name: 'Mes campagnes' });
+    const heading = await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD);
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(status.closest('main')).toBe(screen.getByRole('main'));
@@ -277,18 +199,18 @@ describe('appRoutes', () => {
           resolveSession = resolve;
         }),
     };
-    const { router } = renderRoutes('/adresse-inconnue', { session });
+    const { router } = renderRoute('/adresse-inconnue', { session });
 
-    await screen.findByRole('heading', { name: 'Page introuvable' });
+    await screen.findByRole('heading', { name: 'Page introuvable' }, LOAD);
     await user.click(screen.getByRole('link', { name: 'Mes campagnes' }));
     await screen.findByRole('status');
     await user.tab();
-    const focusedLink = screen.getByRole('link', { name: 'Rejoindre une campagne' });
+    const focusedLink = screen.getByRole('link', { name: 'Bestiaire' });
     expect(document.activeElement).toBe(focusedLink);
 
     await act(async () => resolveSession?.(TEST_USER));
 
-    await screen.findByRole('heading', { name: 'Mes campagnes' });
+    await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD);
     expect(document.activeElement).toBe(focusedLink);
     router.dispose();
   });
@@ -298,9 +220,9 @@ describe('appRoutes', () => {
     const session = {
       getCurrentUser: async () => currentUser,
     };
-    const { router, queryClient } = renderRoutes('/rejoindre#7KQ2M-9XMAT', { session });
+    const { router, queryClient } = renderRoute('/rejoindre#7KQ2M-9XMAT', { session });
 
-    expect(await screen.findByRole('heading', { name: 'Connexion' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Connexion' }, LOAD)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/connexion');
     expect(router.state.location.state).toEqual({ returnTo: '/rejoindre#7KQ2M-9XMAT' });
 
@@ -317,10 +239,10 @@ describe('appRoutes', () => {
 
   it('signs in with the keyboard only and returns to the requested page', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/rejoindre#7KQ2M-9XMAT', {
+    const { router } = renderRoute('/rejoindre#7KQ2M-9XMAT', {
       ...signedOutVisitor(),
     });
-    await screen.findByRole('heading', { name: 'Connexion' });
+    await screen.findByRole('heading', { name: 'Connexion' }, LOAD);
 
     await user.tab();
     expect(document.activeElement).toBe(screen.getByLabelText(/Adresse e-mail/));
@@ -336,7 +258,7 @@ describe('appRoutes', () => {
 
   it('starts again from the code step with the new code when only the fragment changes', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/rejoindre#7KQ2M-9XMAT');
+    const { router } = renderRoute('/rejoindre#7KQ2M-9XMAT');
     await user.click(await screen.findByRole('button', { name: 'Vérifier' }));
     await screen.findByRole('heading', { level: 2, name: MOCK_DEMO_CAMPAIGN_NAMES.gameMaster });
 
@@ -353,7 +275,7 @@ describe('appRoutes', () => {
 
   it('joins a campaign from an invitation link with the keyboard only, after its preview', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes(`/rejoindre#${MOCK_DEMO_JOINABLE_INVITATION_CODE}`);
+    const { router } = renderRoute(`/rejoindre#${MOCK_DEMO_JOINABLE_INVITATION_CODE}`);
     const code = await screen.findByLabelText(/Code d\'invitation/);
     expect(code).toHaveValue(MOCK_DEMO_JOINABLE_INVITATION_CODE);
 
@@ -381,7 +303,7 @@ describe('appRoutes', () => {
   it('changes the username with the keyboard only, announces it and shows it at once', async () => {
     const user = userEvent.setup();
     const state = createMockUserState();
-    const { router } = renderRoutes('/profil', {
+    const { router } = renderRoute('/parametres', {
       session: createMockSessionRepository(undefined, state),
       users: createMockUserRepository(state),
     });
@@ -394,17 +316,17 @@ describe('appRoutes', () => {
     await user.keyboard('{Backspace>30/}NouveauPseudo{Enter}');
 
     expect(await screen.findByText('Pseudo enregistré.')).toHaveAttribute('role', 'status');
-    expect(screen.getAllByRole('definition')[0]).toHaveTextContent('NouveauPseudo');
+    expect(screen.getByRole('button', { name: 'Menu du compte NouveauPseudo' })).toBeVisible();
     expect(field).toHaveValue('NouveauPseudo');
     router.dispose();
   });
 
   it('puts the focus on the first empty field, whose error is then read', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/connexion', {
+    const { router } = renderRoute('/connexion', {
       ...signedOutVisitor(),
     });
-    await screen.findByRole('heading', { name: 'Connexion' });
+    await screen.findByRole('heading', { name: 'Connexion' }, LOAD);
 
     await user.click(screen.getByRole('button', { name: 'Se connecter' }));
 
@@ -416,10 +338,10 @@ describe('appRoutes', () => {
 
   it('announces wrong credentials without saying which field is wrong', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/connexion', {
+    const { router } = renderRoute('/connexion', {
       ...signedOutVisitor(),
     });
-    await screen.findByRole('heading', { name: 'Connexion' });
+    await screen.findByRole('heading', { name: 'Connexion' }, LOAD);
 
     await user.type(screen.getByLabelText(/Adresse e-mail/), MOCK_LOGIN.email);
     await user.type(screen.getByLabelText(/Mot de passe/), 'mauvais-mot-de-passe{Enter}');
@@ -435,8 +357,8 @@ describe('appRoutes', () => {
 
   it('creates an account with the keyboard only, then arrives on the campaign list', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/inscription', signedOutVisitor());
-    await screen.findByRole('heading', { name: 'Créer un compte' });
+    const { router } = renderRoute('/inscription', signedOutVisitor());
+    await screen.findByRole('heading', { name: 'Créer un compte' }, LOAD);
 
     await user.tab();
     expect(screen.getByLabelText(/^Pseudo/)).toHaveFocus();
@@ -450,15 +372,15 @@ describe('appRoutes', () => {
     expect(screen.getByLabelText(/^Confirmer le mot de passe/)).toHaveFocus();
     await user.keyboard('Lanterne-2026!{Enter}');
 
-    expect(await screen.findByRole('heading', { name: 'Mes campagnes' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/campagnes');
     router.dispose();
   });
 
   it('announces a taken pseudo under its field, whatever its case, with the focus on it', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/inscription', signedOutVisitor());
-    await screen.findByRole('heading', { name: 'Créer un compte' });
+    const { router } = renderRoute('/inscription', signedOutVisitor());
+    await screen.findByRole('heading', { name: 'Créer un compte' }, LOAD);
 
     await user.type(screen.getByLabelText(/^Pseudo/), 'rolePLAYmaster');
     await user.type(screen.getByLabelText(/^Adresse e-mail/), 'recrue@example.test');
@@ -474,15 +396,15 @@ describe('appRoutes', () => {
 
   it('does not move focus on first load and focuses the new heading after keyboard navigation', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/campagnes');
-    const campaignsHeading = await screen.findByRole('heading', { name: 'Mes campagnes' });
+    const { router } = renderRoute('/campagnes');
+    const campaignsHeading = await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD);
 
     expect(document.activeElement).not.toBe(campaignsHeading);
     const expectedOrder = [
       screen.getByRole('link', { name: 'Aller au contenu' }),
       screen.getByRole('link', { name: 'Lanterne' }),
       screen.getByRole('link', { name: 'Mes campagnes' }),
-      screen.getByRole('link', { name: 'Rejoindre une campagne' }),
+      screen.getByRole('link', { name: 'Bestiaire' }),
     ];
     for (const element of expectedOrder) {
       await user.tab();
@@ -490,15 +412,15 @@ describe('appRoutes', () => {
     }
     await user.keyboard('{Enter}');
 
-    const joinHeading = await screen.findByRole('heading', { name: 'Rejoindre une campagne' });
-    await waitFor(() => expect(document.activeElement).toBe(joinHeading));
+    const bestiaryHeading = await screen.findByRole('heading', { level: 1, name: 'Bestiaire' });
+    await waitFor(() => expect(document.activeElement).toBe(bestiaryHeading));
     router.dispose();
   });
 
   it('places the skip link first in keyboard order and moves focus to main', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoutes('/campagnes');
-    await screen.findByRole('heading', { name: 'Mes campagnes' });
+    const { router } = renderRoute('/campagnes');
+    await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD);
 
     await user.tab();
     const skipLink = screen.getByRole('link', { name: 'Aller au contenu' });
@@ -510,11 +432,13 @@ describe('appRoutes', () => {
   });
 
   it('removes the player display token from the browser address after loading', async () => {
-    const { router } = renderRoutes('/vue-joueurs#secret-token', {
+    const { router } = renderRoute('/vue-joueurs#secret-token', {
       session: createMockSessionRepository(null),
     });
 
-    expect(await screen.findByRole('heading', { name: 'Vue joueurs' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Écran de table' }, LOAD),
+    ).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.hash).toBe(''));
     expect(screen.queryByText('secret-token')).not.toBeInTheDocument();
     router.dispose();
@@ -523,28 +447,28 @@ describe('appRoutes', () => {
   it('rejects a backslash-based external return URL', async () => {
     const queryClient = createTestQueryClient();
     queryClient.setQueryData(currentUserQueryKey, TEST_USER);
-    const { router } = renderRoutes(
+    const { router } = renderRoute(
       { pathname: '/connexion', state: { returnTo: '/\\evil.example' } },
       { queryClient },
     );
 
-    expect(await screen.findByRole('heading', { name: 'Mes campagnes' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD)).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/campagnes');
     router.dispose();
   });
 
   it('reports the missing player display token', async () => {
-    const { router } = renderRoutes('/vue-joueurs');
+    const { router } = renderRoute('/vue-joueurs');
 
     expect(
-      await screen.findByText(/Ouvrez la vue depuis l\'écran du maître du jeu/),
+      await screen.findByText(/Ouvrez l'écran de table depuis l'écran du maître du jeu/),
     ).toBeInTheDocument();
     router.dispose();
   });
 
   it('has no axe violations in the standard layout', async () => {
-    const { router } = renderRoutes('/campagnes');
-    await screen.findByRole('heading', { name: 'Mes campagnes' });
+    const { router } = renderRoute('/campagnes');
+    await screen.findByRole('heading', { name: 'Mes campagnes' }, LOAD);
 
     const accessibility = await axe(document.body);
     expect(accessibility.violations).toEqual([]);

@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router';
 import { useRepositories } from '../app/repositoriesContext';
+import { useRouteStatus } from '../app/routeStatusHooks';
 import type { LoginInput } from '../models/api/schema';
 import { checkRequired } from './fieldChecks';
 import type { FieldErrors, FocusRequest } from './formErrors';
+import { noticeFrom } from './navigationNotice';
 import { useAuthenticationForm } from './useAuthenticationForm';
+import { signOutMessageFrom } from './useEndSession';
+import { signOutReasonQueryKey } from './useSession';
 
 export { TOO_MANY_ATTEMPTS_MESSAGE } from './formErrors';
 export const INVALID_CREDENTIALS_MESSAGE = 'Adresse e-mail ou mot de passe incorrect.';
@@ -42,6 +48,13 @@ function checkRequiredFields(input: LoginInput): FieldErrors<LoginField> {
 
 export function useLogin(): LoginScreenState {
   const { auth } = useRepositories();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+  useRouteStatus(signOutMessageFrom(location.state) || noticeFrom(location.state));
+
+  useEffect(() => {
+    queryClient.removeQueries({ queryKey: signOutReasonQueryKey });
+  }, [queryClient]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 

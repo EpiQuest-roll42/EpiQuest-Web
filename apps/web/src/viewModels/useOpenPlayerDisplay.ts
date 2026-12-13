@@ -2,9 +2,9 @@ import { useCallback, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 import { useRepositories } from '../app/repositoriesContext';
 
-const POPUP_BLOCKED_MESSAGE = 'Autorisez les fenêtres pop-up pour ouvrir la vue joueurs.';
-const OPEN_ERROR_MESSAGE = "Impossible d'ouvrir la vue joueurs. Veuillez réessayer.";
-const CAMPAIGN_ERROR_MESSAGE = "Impossible d'identifier la campagne pour ouvrir la vue joueurs.";
+const POPUP_BLOCKED_MESSAGE = "Autorisez les fenêtres pop-up pour ouvrir l'écran de table.";
+const OPEN_ERROR_MESSAGE = "Impossible d'ouvrir l'écran de table. Veuillez réessayer.";
+const CAMPAIGN_ERROR_MESSAGE = "Impossible d'identifier la campagne pour ouvrir l'écran de table.";
 
 export interface OpenPlayerDisplayState {
   isOpening: boolean;

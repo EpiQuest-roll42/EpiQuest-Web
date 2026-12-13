@@ -1,7 +1,14 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { USERNAME_HELP } from '../viewModels/usernameRules';
-import { EmailField, InvitationCodeField, UsernameField } from '../views/fields';
+import { PASSWORD_HELP } from '../viewModels/passwordStrength';
+import {
+  CurrentPasswordField,
+  EmailField,
+  InvitationCodeField,
+  NewPasswordField,
+  UsernameField,
+} from '../views/fields';
 
 const noop = () => {};
 
@@ -14,6 +21,25 @@ describe('preset fields', () => {
     expect(field).toHaveAttribute('name', 'email');
     expect(field).toHaveAttribute('autocomplete', 'email');
     expect(field).toBeRequired();
+  });
+
+  it('asks the browser for the current password, and for a new one with its rules', () => {
+    const { container } = render(
+      <>
+        <CurrentPasswordField value="" onChange={noop} />
+        <NewPasswordField value="" onChange={noop} />
+      </>,
+    );
+
+    const [current, next] = container.querySelectorAll('input');
+    expect(current).toHaveAccessibleName(/Mot de passe actuel/);
+    expect(current).toHaveAttribute('autocomplete', 'current-password');
+    expect(current).toHaveAttribute('name', 'currentPassword');
+    expect(current).toBeRequired();
+    expect(next).toHaveAccessibleName(/Nouveau mot de passe/);
+    expect(next).toHaveAttribute('autocomplete', 'new-password');
+    expect(next).toHaveAttribute('name', 'newPassword');
+    expect(next).toHaveAccessibleDescription(PASSWORD_HELP);
   });
 
   it('keeps the username as typed, with its rules under the field', () => {

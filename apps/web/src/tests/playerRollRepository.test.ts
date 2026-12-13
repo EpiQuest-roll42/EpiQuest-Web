@@ -3,9 +3,22 @@ import { createHttpPlayerRollRepository } from '../models/repositories/httpPlaye
 import { createMockPlayerRollRepository } from '../models/repositories/mockPlayerRollRepository';
 import { createMockRollResult } from '../models/repositories/mockDice';
 import { MOCK_DEMO_IDS } from '../models/repositories/mockDemoData';
+import { createMockTableState } from '../models/repositories/mockTableState';
 import { createTestApiClient, jsonResponse, stubFetch, TEST_API_URL } from './httpFixtures';
 
 describe('player roll repositories', () => {
+  it('returns only the public rolls of the shared table', async () => {
+    const repository = createMockPlayerRollRepository(createMockTableState());
+
+    const rolls = await repository.listLatestPublicRolls(
+      MOCK_DEMO_IDS.gameMasterCampaign,
+      'display-token',
+    );
+
+    expect(rolls.map(({ expression }) => expression)).toEqual(['1d20+7', '1d8+3']);
+    expect(rolls.every(({ visibility }) => visibility === 'public')).toBe(true);
+  });
+
   it('returns the five latest public demo rolls', async () => {
     const repository = createMockPlayerRollRepository();
 

@@ -3,12 +3,7 @@ import { useRepositories } from '../app/repositoriesContext';
 import type { RegisterInput } from '../models/api/schema';
 import { checkLength, checkRequired } from './fieldChecks';
 import type { FieldErrors, FocusRequest } from './formErrors';
-import {
-  passwordStrength,
-  PASSWORD_MAX_LENGTH,
-  PASSWORD_MIN_LENGTH,
-  type PasswordStrength,
-} from './passwordStrength';
+import { passwordStrength, PASSWORD_LENGTH, type PasswordStrength } from './passwordStrength';
 import { useAuthenticationForm } from './useAuthenticationForm';
 import { checkUsername } from './usernameRules';
 
@@ -29,7 +24,6 @@ type FormField = (typeof FORM_FIELDS)[number];
 export type RegisterFocusRequest = FocusRequest<FormField>;
 
 const REGISTER_ERROR_MESSAGES = { fallback: REGISTER_FAILED_MESSAGE };
-const PASSWORD_LENGTH = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH };
 
 export interface RegisterScreenState {
   username: string;

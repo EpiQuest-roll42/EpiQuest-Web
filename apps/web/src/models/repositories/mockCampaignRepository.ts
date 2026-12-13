@@ -4,15 +4,21 @@ import type {
   CampaignSummary,
   CampaignSummaryPage,
   CampaignView,
+  CharacterBrief,
+  Id,
+  Invitation,
   InvitationPreview,
+  Member,
   UserPublic,
 } from '../api/schema';
+import type { CharacterRepository } from './CharacterRepository';
 import { clone, mockApiError, paginate } from './mockApi';
 import type { CampaignRepository } from './CampaignRepository';
 import {
   MOCK_DEMO_CAMPAIGN_NAMES,
   MOCK_DEMO_CHARACTER,
   MOCK_DEMO_CREATED_AT,
+  MOCK_DEMO_GAME_MASTER_PARTY,
   MOCK_DEMO_IDS,
   MOCK_DEMO_JOINABLE_INVITATION_CODE,
   MOCK_DEMO_LONG_NAME_CHARACTER,
@@ -72,25 +78,6 @@ function gameMasterCampaign(
     createdAt,
   };
 }
-
-const olderGameMasterCampaigns: [name: string, playerCount: number, createdAt: string][] = [
-  ['La Tour sans Porte', 4, '2026-10-12T19:00:00Z'],
-  ['Le Marché aux Ombres', 5, '2026-10-05T19:00:00Z'],
-  ['Les Cloches de Valfroid', 3, '2026-09-28T19:00:00Z'],
-  ['La Forêt qui Chante', 6, '2026-09-14T19:00:00Z'],
-  ['Le Pont des Neuf Lanternes', 2, '2026-09-01T19:00:00Z'],
-  ['Les Héritiers du Corbeau', 4, '2026-08-19T19:00:00Z'],
-  ['Le Dernier Convoi', 1, '2026-08-03T19:00:00Z'],
-  ['Les Jardins de Verre', 3, '2026-07-22T19:00:00Z'],
-  ['La Nuit des Masques', 5, '2026-07-08T19:00:00Z'],
-  ['Le Puits aux Échos', 2, '2026-06-25T19:00:00Z'],
-  ['Les Loups de Haute-Lande', 4, '2026-06-10T19:00:00Z'],
-  ['Le Sceau brisé', 3, '2026-05-27T19:00:00Z'],
-  ["La Caravane d'Ambre", 6, '2026-05-11T19:00:00Z'],
-  ['Le Temple englouti', 2, '2026-04-26T19:00:00Z'],
-  ["Les Mines d'Argentfer", 4, '2026-04-09T19:00:00Z'],
-  ["L'Archipel oublié", 5, '2026-03-21T19:00:00Z'],
-];
 
 const initialCampaigns: CampaignView[] = [
   {
@@ -155,10 +142,22 @@ const initialCampaigns: CampaignView[] = [
     myCharacter: MOCK_DEMO_LONG_NAME_CHARACTER,
     createdAt: '2026-10-18T20:00:00Z',
   } satisfies CampaignPlayerView,
-  ...olderGameMasterCampaigns.map(([name, playerCount, createdAt], index) =>
-    gameMasterCampaign(110 + index, name, playerCount, createdAt),
-  ),
+  {
+    ...gameMasterCampaign(110, 'La Tour sans Porte', 4, '2026-10-12T19:00:00Z'),
+    description: 'Une tour sans entrée, au milieu des marais.',
+  },
 ];
+
+function extraGameMasterCampaigns(count: number): CampaignView[] {
+  return Array.from({ length: count }, (_, index) =>
+    gameMasterCampaign(
+      200 + index,
+      `Campagne d'essai ${index + 1}`,
+      index % 6,
+      new Date(Date.UTC(2026, 0, 1) - index * 86_400_000).toISOString(),
+    ),
+  );
+}
 
 const joinableCampaigns = new Map<string, CampaignPlayerView>([
   [
@@ -182,6 +181,48 @@ function delay(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
 }
 
+const OTHER_PLAYER_NAMES = ['Kaelen', 'Ombrelune', 'Fenwick', 'Iriel_9', 'Tavros', 'Corvin'];
+
+function initialMembers(campaign: CampaignView, campaignIndex: number): Member[] {
+  const joinedAt = campaign.createdAt;
+  const gameMaster: Member = { user: campaign.gm, role: 'gm', character: null, joinedAt };
+  if (campaign.id === MOCK_DEMO_IDS.gameMasterCampaign) {
+    return [
+      gameMaster,
+      ...MOCK_DEMO_GAME_MASTER_PARTY.map(({ character, owner }) => ({
+        user: owner,
+        role: 'player' as const,
+        character,
+        joinedAt,
+      })),
+    ];
+  }
+  const players: Member[] =
+    campaign.viewerRole === 'player'
+      ? [{ user: MOCK_GM, role: 'player', character: campaign.myCharacter ?? null, joinedAt }]
+      : [];
+  while (players.length < campaign.playerCount) {
+    const index = players.length;
+    players.push({
+      user: {
+        id: `00000000-0000-4000-8700-${String(campaignIndex * 10 + index).padStart(12, '0')}`,
+        username: OTHER_PLAYER_NAMES[index % OTHER_PLAYER_NAMES.length] ?? 'Joueur',
+      },
+      role: 'player',
+      character: null,
+      joinedAt,
+    });
+  }
+  return [gameMaster, ...players];
+}
+
+export interface MockCampaignRepositoryOptions {
+  characters?: Pick<CharacterRepository, 'get'> & {
+    assignCampaign?: (characterId: Id, campaign: { id: Id; name: string } | null) => void;
+  };
+  extraGameMasterCampaigns?: number;
+}
+
 function toSummary(campaign: CampaignView): CampaignSummary {
   return {
     id: campaign.id,
@@ -196,9 +237,57 @@ function toSummary(campaign: CampaignView): CampaignSummary {
   };
 }
 
-export function createMockCampaignRepository(): CampaignRepository {
-  const campaigns = new Map(initialCampaigns.map((campaign) => [campaign.id, clone(campaign)]));
+export function createMockCampaignRepository(
+  options: MockCampaignRepositoryOptions = {},
+): CampaignRepository {
+  const startingCampaigns = [
+    ...initialCampaigns,
+    ...extraGameMasterCampaigns(options.extraGameMasterCampaigns ?? 0),
+  ];
+  const campaigns = new Map(startingCampaigns.map((campaign) => [campaign.id, clone(campaign)]));
+  const members = new Map(
+    startingCampaigns.map((campaign, index) => [campaign.id, initialMembers(campaign, index)]),
+  );
   let nextCampaignId = 13;
+
+  function findCampaign(campaignId: Id, instance: string): CampaignView {
+    const campaign = campaigns.get(campaignId);
+    if (campaign === undefined) {
+      throw mockApiError(404, 'The requested campaign was not found.', instance);
+    }
+    return campaign;
+  }
+
+  function findGmCampaign(campaignId: Id, instance: string): CampaignGmView {
+    const campaign = findCampaign(campaignId, instance);
+    if (campaign.viewerRole !== 'gm') {
+      throw mockApiError(403, 'Only the game master can do this.', instance);
+    }
+    return campaign;
+  }
+
+  function membersOf(campaignId: Id): Member[] {
+    return members.get(campaignId) ?? [];
+  }
+
+  function checkCampaignFields(
+    input: { name?: string; description?: string | null },
+    instance: string,
+  ): void {
+    const name = input.name === undefined ? undefined : [...input.name.trim()].length;
+    if (name !== undefined && (name < 3 || name > 60)) {
+      throw mockApiError(400, 'The campaign name is invalid.', instance, [
+        name < 3
+          ? { field: 'name', code: 'too_short', params: { min: 3 } }
+          : { field: 'name', code: 'too_long', params: { max: 60 } },
+      ]);
+    }
+    if (typeof input.description === 'string' && [...input.description].length > 2000) {
+      throw mockApiError(400, 'The campaign description is too long.', instance, [
+        { field: 'description', code: 'too_long', params: { max: 2000 } },
+      ]);
+    }
+  }
 
   function findInvitedCampaign(code: string, instance: string): CampaignView {
     if (!INVITATION_CODE_INPUT_PATTERN.test(code)) {
@@ -217,7 +306,7 @@ export function createMockCampaignRepository(): CampaignRepository {
           )
         : (campaigns.get(joinable.id) ?? joinable);
     if (campaign === undefined) {
-      throw mockApiError(404, 'The invitation code is unknown or has been renewed.', instance);
+      throw mockApiError(404, 'The invitation code is unknown.', instance);
     }
     return campaign;
   }
@@ -249,6 +338,7 @@ export function createMockCampaignRepository(): CampaignRepository {
 
     async create(input): Promise<CampaignGmView> {
       await delay();
+      checkCampaignFields(input, '/campaigns');
 
       const sequence = nextCampaignId++;
       const id = `00000000-0000-4000-8000-${String(sequence).padStart(12, '0')}`;
@@ -260,7 +350,7 @@ export function createMockCampaignRepository(): CampaignRepository {
         name: input.name,
         ...(input.description === undefined ? {} : { description: input.description }),
         gm: MOCK_GM,
-        playerCount: 1,
+        playerCount: 0,
         invitation: {
           code: invitationCode,
           url: `http://localhost:5173/rejoindre#${invitationCode}`,
@@ -269,6 +359,9 @@ export function createMockCampaignRepository(): CampaignRepository {
         createdAt,
       };
       campaigns.set(campaign.id, campaign);
+      members.set(campaign.id, [
+        { user: MOCK_GM, role: 'gm', character: null, joinedAt: createdAt },
+      ]);
       return clone(campaign);
     },
 
@@ -301,7 +394,126 @@ export function createMockCampaignRepository(): CampaignRepository {
         playerCount: campaign.playerCount + 1,
       };
       campaigns.set(joined.id, joined);
+      members.set(joined.id, [
+        ...(members.get(joined.id) ?? [
+          { user: joined.gm, role: 'gm', character: null, joinedAt: joined.createdAt },
+        ]),
+        { user: MOCK_GM, role: 'player', character: null, joinedAt: new Date().toISOString() },
+      ]);
       return clone(joined);
+    },
+
+    async update(campaignId, input): Promise<CampaignGmView> {
+      await delay();
+      const instance = `/campaigns/${campaignId}`;
+      const campaign = findGmCampaign(campaignId, instance);
+      checkCampaignFields(input, instance);
+      if (input.name !== undefined) {
+        campaign.name = input.name.trim();
+      }
+      if (input.description !== undefined) {
+        campaign.description = input.description;
+      }
+      return clone(campaign);
+    },
+
+    async remove(campaignId): Promise<void> {
+      await delay();
+      findGmCampaign(campaignId, `/campaigns/${campaignId}`);
+      campaigns.delete(campaignId);
+      members.delete(campaignId);
+    },
+
+    async getInvitation(campaignId): Promise<Invitation> {
+      await delay();
+      return clone(findGmCampaign(campaignId, `/campaigns/${campaignId}/invitation`).invitation);
+    },
+
+    async listMembers(campaignId, params) {
+      await delay();
+      const instance = `/campaigns/${campaignId}/members`;
+      findCampaign(campaignId, instance);
+      return paginate(membersOf(campaignId), params, instance);
+    },
+
+    async setMyCharacter(campaignId, input): Promise<Member> {
+      await delay();
+      const instance = `/campaigns/${campaignId}/members/me/character`;
+      const campaign = findCampaign(campaignId, instance);
+      if (campaign.viewerRole !== 'player') {
+        throw mockApiError(403, 'The game master has no character.', instance);
+      }
+      const sheet =
+        options.characters === undefined
+          ? null
+          : await options.characters.get(input.characterId).catch(() => null);
+      if (sheet === null || sheet.view !== 'owner') {
+        throw mockApiError(404, 'The requested character was not found.', instance);
+      }
+      if (sheet.campaign !== null && sheet.campaign.id !== campaignId) {
+        throw mockApiError(409, 'The character is already in another campaign.', instance, [
+          { field: 'characterId', code: 'character_already_in_campaign' },
+        ]);
+      }
+      const brief: CharacterBrief = {
+        id: sheet.id,
+        name: sheet.name,
+        status: sheet.status,
+        level: sheet.level,
+        species: sheet.species,
+        class: sheet.class,
+      };
+      const previous = campaign.myCharacter ?? null;
+      if (previous !== null && previous.id !== brief.id) {
+        options.characters?.assignCampaign?.(previous.id, null);
+      }
+      options.characters?.assignCampaign?.(brief.id, { id: campaign.id, name: campaign.name });
+      campaign.myCharacter = brief;
+      const member = membersOf(campaignId).find(({ user }) => user.id === MOCK_GM.id);
+      if (member === undefined) {
+        throw mockApiError(404, 'The user is not a member of this campaign.', instance);
+      }
+      member.character = brief;
+      return clone(member);
+    },
+
+    async removeMember(campaignId, userId): Promise<void> {
+      await delay();
+      const instance = `/campaigns/${campaignId}/members/${userId}`;
+      const campaign = findGmCampaign(campaignId, instance);
+      if (userId === MOCK_GM.id) {
+        throw mockApiError(409, 'The game master cannot remove themself.', instance, [
+          { field: 'userId', code: 'cannot_remove_self' },
+        ]);
+      }
+      const list = membersOf(campaignId);
+      if (!list.some(({ user }) => user.id === userId)) {
+        throw mockApiError(404, 'The user is not a member of this campaign.', instance);
+      }
+      members.set(
+        campaignId,
+        list.filter(({ user }) => user.id !== userId),
+      );
+      campaign.playerCount = Math.max(0, campaign.playerCount - 1);
+    },
+
+    async leave(campaignId): Promise<void> {
+      await delay();
+      const instance = `/campaigns/${campaignId}/leave`;
+      const campaign = findCampaign(campaignId, instance);
+      if (campaign.viewerRole === 'gm') {
+        throw mockApiError(409, 'The game master cannot leave the campaign.', instance, [
+          { field: 'campaignId', code: 'gm_cannot_leave' },
+        ]);
+      }
+      if (campaign.myCharacter !== undefined && campaign.myCharacter !== null) {
+        options.characters?.assignCampaign?.(campaign.myCharacter.id, null);
+      }
+      campaigns.delete(campaignId);
+      members.set(
+        campaignId,
+        membersOf(campaignId).filter(({ user }) => user.id !== MOCK_GM.id),
+      );
     },
   };
 }

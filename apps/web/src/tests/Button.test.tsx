@@ -26,11 +26,13 @@ describe('Button', () => {
       <>
         <Button>Principal</Button>
         <Button variant="secondary">Secondaire</Button>
+        <Button variant="danger">Supprimer</Button>
       </>,
     );
 
     expect(screen.getByRole('button', { name: 'Principal' })).toHaveClass('button--primary');
     expect(screen.getByRole('button', { name: 'Secondaire' })).toHaveClass('button--secondary');
+    expect(screen.getByRole('button', { name: 'Supprimer' })).toHaveClass('button--danger');
   });
 
   it('runs its action with a click, Enter and Space', async () => {
@@ -144,12 +146,12 @@ describe('Button', () => {
 
   describe('as a toggle', () => {
     it('exposes its state and shows a check mark when pressed', () => {
-      const { rerender } = render(<Button pressed={false}>Palette table de jeu</Button>);
-      const button = screen.getByRole('button', { name: 'Palette table de jeu' });
+      const { rerender } = render(<Button pressed={false}>Afficher la grille</Button>);
+      const button = screen.getByRole('button', { name: 'Afficher la grille' });
       expect(button).toHaveAttribute('aria-pressed', 'false');
       expect(button.querySelector('svg')).not.toBeInTheDocument();
 
-      rerender(<Button pressed>Palette table de jeu</Button>);
+      rerender(<Button pressed>Afficher la grille</Button>);
       expect(button).toHaveAttribute('aria-pressed', 'true');
       expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     });
@@ -166,6 +168,7 @@ describe('Button', () => {
       <>
         <Button>Principal</Button>
         <Button variant="secondary">Secondaire</Button>
+        <Button variant="danger">Supprimer</Button>
         <Button disabled>Désactivé</Button>
         <Button isLoading>En cours</Button>
         <Button pressed>Pressé</Button>

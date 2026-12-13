@@ -31,8 +31,15 @@ const HEALTH_LABELS: Record<TokenHealthState, string> = {
   down: 'à terre',
 };
 
+export function healthStateLabel(state: TokenHealthState): string {
+  return HEALTH_LABELS[state];
+}
+
 export function tokenInitials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => /^[\p{L}\p{N}]/u.test(word));
   const first = words[0] ?? '';
   const last = words[words.length - 1] ?? '';
   const letters =

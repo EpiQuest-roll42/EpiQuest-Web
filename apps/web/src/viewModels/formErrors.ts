@@ -3,6 +3,7 @@ import { ApiError } from '../models/repositories/ApiError';
 import { describeFieldError } from './fieldErrorMessages';
 
 export const TOO_MANY_ATTEMPTS_MESSAGE = 'Trop de tentatives, réessayez plus tard.';
+export const SAVE_FAILED_MESSAGE = 'Enregistrement impossible pour le moment. Réessayez.';
 
 const FIELD_ERROR_STATUSES: readonly number[] = [400, 409];
 

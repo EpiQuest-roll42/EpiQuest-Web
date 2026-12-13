@@ -1,8 +1,9 @@
 import type { MapPartyView, ScenePartyView } from '../api/schema';
 import type { PlayerSceneRepository } from './PlayerSceneRepository';
 import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from './mockDemoData';
-import { clone } from './mockApi';
+import { clone, mockApiError } from './mockApi';
 import { cellSetForCells } from './mockCellSets';
+import { partyScene, type MockTableState } from './mockTableState';
 
 const DEMO_GRID: MapPartyView['grid'] = {
   type: 'square',
@@ -85,10 +86,21 @@ const DEMO_PLAYER_SCENE: ScenePartyView = {
   document: null,
 };
 
-export function createMockPlayerSceneRepository(): PlayerSceneRepository {
+export function createMockPlayerSceneRepository(state?: MockTableState): PlayerSceneRepository {
   return {
-    async getScene() {
-      return clone(DEMO_PLAYER_SCENE);
+    async getScene(campaignId) {
+      if (state === undefined) {
+        return clone(DEMO_PLAYER_SCENE);
+      }
+      const table = state.tables.get(campaignId);
+      if (table === undefined) {
+        throw mockApiError(
+          404,
+          'The requested campaign was not found.',
+          `/campaigns/${campaignId}/scene`,
+        );
+      }
+      return clone(partyScene(table));
     },
   };
 }

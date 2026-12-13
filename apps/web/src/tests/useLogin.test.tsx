@@ -10,6 +10,7 @@ import {
   useLogin,
   type LoginScreenState,
 } from '../viewModels/useLogin';
+import { useRouteStatusMessage } from '../app/routeStatusHooks';
 import { currentUserQueryKey } from '../viewModels/useSession';
 import { apiError, signedOutAccount, TEST_USER as user } from './fixtures';
 import { renderViewModel } from './renderViewModel';
@@ -250,5 +251,21 @@ describe('useLogin', () => {
 
     await waitFor(() => expect(currentPath()).toBe('/rejoindre#7KQ2M-9XMAT'));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: currentUserQueryKey });
+  });
+
+  it.each([
+    ['logout', 'Déconnexion effectuée.'],
+    ['account-deleted', 'Compte supprimé.'],
+  ])('announces why the session ended (%s)', (signedOut, message) => {
+    const { result } = renderViewModel(
+      () => ({ login: useLogin(), status: useRouteStatusMessage() }),
+      {
+        repositories: signedOutAccount({}),
+        path: '/connexion',
+        initialEntry: { pathname: '/connexion', state: { signedOut } },
+      },
+    );
+
+    expect(result.current.status).toBe(message);
   });
 });

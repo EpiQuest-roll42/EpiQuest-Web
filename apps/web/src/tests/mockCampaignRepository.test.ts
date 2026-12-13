@@ -73,8 +73,14 @@ describe('createMockCampaignRepository', () => {
     expect(codes).not.toContain(MOCK_DEMO_JOINABLE_INVITATION_CODE);
   });
 
+  it('starts with four campaigns run by the user', async () => {
+    const gameMasterCampaigns = await listAllCampaigns(createMockCampaignRepository(), 'gm');
+
+    expect(gameMasterCampaigns).toHaveLength(4);
+  });
+
   it('needs more than one page with the default limit of the contract', async () => {
-    const repository = createMockCampaignRepository();
+    const repository = createMockCampaignRepository({ extraGameMasterCampaigns: 20 });
 
     const firstPage = await repository.list();
     expect(firstPage.items).toHaveLength(20);

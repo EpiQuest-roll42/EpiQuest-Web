@@ -6,9 +6,9 @@ import { Suspense } from 'react';
 import { isRouteHandle } from '../RouteHandle';
 import { RouteStatusRegion } from './RouteStatusRegion';
 import { RouteLoadingFallback } from './RouteLoadingFallback';
-import { useThemePalette } from '../useThemePalette';
 import { LanternLogo } from '../../components/LanternLogo';
-import { ThemeToggle } from '../../components/ThemeToggle';
+import { useSession } from '../../viewModels/useSession';
+import { AccountMenu } from './AccountMenu';
 import styles from './AppLayout.module.css';
 
 export function DocumentTitleManager() {
@@ -30,7 +30,7 @@ export function DocumentTitleManager() {
 
 export function AppLayout() {
   const mainRef = useRef<HTMLElement>(null);
-  const { palette, choosePalette } = useThemePalette();
+  const { user } = useSession();
 
   function focusMain(event: MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
@@ -57,23 +57,15 @@ export function AppLayout() {
               </NavLink>
             </li>
             <li>
-              <NavLink to="/rejoindre" className={styles.navLink}>
-                Rejoindre une campagne
-              </NavLink>
-            </li>
-            <li>
-              <NavLink to="/profil" className={styles.navLink}>
-                Profil
+              <NavLink to="/bestiaire" className={styles.navLink}>
+                Bestiaire
               </NavLink>
             </li>
           </ul>
         </nav>
 
         <div className={styles.actions}>
-          <ThemeToggle
-            isTablePalette={palette === 'table'}
-            onToggle={() => choosePalette(palette === 'table' ? 'clair' : 'table')}
-          />
+          {user === null ? null : <AccountMenu username={user.username} />}
         </div>
       </header>
 

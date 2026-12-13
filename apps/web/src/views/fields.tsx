@@ -1,9 +1,16 @@
+import { PasswordField, type PasswordFieldProps } from '../components/PasswordField';
 import { TextField, type TextFieldProps } from '../components/TextField';
+import { PASSWORD_HELP } from '../viewModels/passwordStrength';
 import { USERNAME_HELP } from '../viewModels/usernameRules';
 
 type PresetProps = Omit<
   TextFieldProps,
   'label' | 'name' | 'type' | 'required' | 'autoComplete' | 'autoCapitalize' | 'spellCheck'
+>;
+
+type PasswordPresetProps = Omit<
+  PasswordFieldProps,
+  'label' | 'name' | 'required' | 'autoComplete' | 'help'
 >;
 
 export function EmailField(props: PresetProps) {
@@ -43,6 +50,31 @@ export function InvitationCodeField(props: PresetProps) {
       autoComplete="off"
       autoCapitalize="characters"
       spellCheck={false}
+      {...props}
+    />
+  );
+}
+
+export function CurrentPasswordField(props: PasswordPresetProps) {
+  return (
+    <PasswordField
+      label="Mot de passe actuel"
+      name="currentPassword"
+      required
+      autoComplete="current-password"
+      {...props}
+    />
+  );
+}
+
+export function NewPasswordField(props: PasswordPresetProps) {
+  return (
+    <PasswordField
+      label="Nouveau mot de passe"
+      name="newPassword"
+      required
+      autoComplete="new-password"
+      help={PASSWORD_HELP}
       {...props}
     />
   );

@@ -1,5 +1,8 @@
+import { areaCells } from '@lanterne/rules-engine';
 import type {
   ActiveEffect,
+  AreaSpec,
+  CellSet,
   AddEffectInput,
   CreateMapInput,
   CreateMapTemplateInput,
@@ -38,6 +41,13 @@ import {
 import type { MapRepository } from './MapRepository';
 import { createMockRollResult } from './mockDice';
 import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS, MOCK_DEMO_UPDATED_AT } from './mockDemoData';
+import {
+  isTokenVisibleToParty,
+  nextTableId,
+  openSession,
+  tokenName,
+  type MockTableState,
+} from './mockTableState';
 
 interface StoredMap {
   campaignId: Id;
@@ -85,6 +95,10 @@ function toSummary(map: StoredMap): MapSummary {
     active: map.active,
     updatedAt: map.updatedAt,
   };
+}
+
+function mockTemplateCells(grid: MapGmView['grid'], area: AreaSpec): CellSet {
+  return cellSetForCells(grid, areaCells(grid, area));
 }
 
 function createNotFound(instance: string, detail: string): ApiError {
@@ -204,8 +218,31 @@ function createMockMapState(): MockMapState {
   };
 }
 
-export function createMockMapRepository(): MapRepository {
-  const state = createMockMapState();
+function tableMapState(tableState: MockTableState): MockMapState {
+  const maps = new Map<Id, StoredMap>();
+  for (const table of tableState.tables.values()) {
+    if (table.viewerRole !== 'gm') {
+      continue;
+    }
+    for (const view of table.maps) {
+      maps.set(view.id, {
+        campaignId: table.campaignId,
+        active: table.map?.id === view.id,
+        updatedAt: MOCK_DEMO_UPDATED_AT,
+        view,
+      });
+    }
+  }
+  return { maps, nextId: 900 };
+}
+
+export function createMockMapRepository(tableState?: MockTableState): MapRepository {
+  const state = tableState === undefined ? createMockMapState() : tableMapState(tableState);
+  const tableOf = (campaignId: string) => tableState?.tables.get(campaignId);
+  const isActive = (map: StoredMap) => {
+    const table = tableOf(map.campaignId);
+    return table === undefined ? map.active : table.map?.id === map.view.id;
+  };
 
   return {
     async listMaps(
@@ -215,9 +252,17 @@ export function createMockMapRepository(): MapRepository {
         limit?: ParameterLimit;
       },
     ): Promise<MapSummaryPage> {
+      const table = tableOf(campaignId);
+      if (table !== undefined && table.viewerRole !== 'gm') {
+        throw mockApiError(
+          403,
+          'Only the game master can list the maps.',
+          `/campaigns/${campaignId}/maps`,
+        );
+      }
       const maps = [...state.maps.values()]
         .filter((map) => map.campaignId === campaignId)
-        .map(toSummary);
+        .map((map) => toSummary({ ...map, active: isActive(map) }));
       return paginate(maps, params, `/campaigns/${campaignId}/maps`);
     },
 
@@ -246,7 +291,16 @@ export function createMockMapRepository(): MapRepository {
         revealAll: false,
         geometryVersion: 1,
       };
+      const table = tableOf(campaignId);
+      if (table !== undefined && table.viewerRole !== 'gm') {
+        throw mockApiError(
+          403,
+          'Only the game master can create a map.',
+          `/campaigns/${campaignId}/maps`,
+        );
+      }
       state.maps.set(id, { campaignId, active: false, updatedAt: now, view: map });
+      table?.maps.push(map);
       return clone(map);
     },
 
@@ -265,8 +319,15 @@ export function createMockMapRepository(): MapRepository {
     },
 
     async deleteMap(mapId: ParameterMapId): Promise<void> {
-      getMap(state, mapId);
+      const stored = getMap(state, mapId);
       state.maps.delete(mapId);
+      const table = tableOf(stored.campaignId);
+      if (table !== undefined) {
+        table.maps = table.maps.filter(({ id }) => id !== mapId);
+        if (table.map?.id === mapId) {
+          table.map = null;
+        }
+      }
     },
 
     async uploadMapBackground(mapId: ParameterMapId, file: Blob): Promise<MapGmView> {
@@ -275,6 +336,20 @@ export function createMockMapRepository(): MapRepository {
         throw mockApiError(
           413,
           'The map background exceeds the 10 MB limit.',
+          `/maps/${mapId}/background`,
+        );
+      }
+      const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+      const startsWith = (bytes: number[], offset = 0) =>
+        bytes.every((byte, index) => head[offset + index] === byte);
+      const isPng = startsWith([0x89, 0x50, 0x4e, 0x47]);
+      const isJpeg = startsWith([0xff, 0xd8, 0xff]);
+      const isWebp =
+        startsWith([0x52, 0x49, 0x46, 0x46]) && startsWith([0x57, 0x45, 0x42, 0x50], 8);
+      if (!isPng && !isJpeg && !isWebp) {
+        throw mockApiError(
+          415,
+          'The map background must be a PNG, JPEG or WebP image.',
           `/maps/${mapId}/background`,
         );
       }
@@ -362,8 +437,24 @@ export function createMockMapRepository(): MapRepository {
       if (door === undefined) {
         throw createNotFound(`/maps/${mapId}/doors/${doorId}`, 'The requested door was not found.');
       }
+      const changed = door.state !== input.state;
       door.state = input.state;
       map.updatedAt = new Date().toISOString();
+      const table = tableOf(map.campaignId);
+      if (tableState !== undefined && table !== undefined && changed) {
+        table.journal.unshift({
+          type: 'doorChanged',
+          id: nextTableId(tableState),
+          sessionId: openSession(table)?.id ?? null,
+          createdAt: map.updatedAt,
+          mapId: map.view.id,
+          doorId: door.id,
+          from: clone(door.from),
+          to: clone(door.to),
+          state: door.state,
+          secret: door.secret,
+        });
+      }
       return clone(door);
     },
 
@@ -400,7 +491,7 @@ export function createMockMapRepository(): MapRepository {
         area: clone(input.area),
         label: input.label ?? null,
         public: input.public,
-        affectedCells: emptyCellSet(map.view.grid),
+        affectedCells: mockTemplateCells(map.view.grid, input.area),
       };
       map.view.templates.push(template);
       map.updatedAt = new Date().toISOString();
@@ -420,11 +511,22 @@ export function createMockMapRepository(): MapRepository {
           'The requested map template was not found.',
         );
       }
-      if (input.area !== undefined) template.area = clone(input.area);
-      if (input.label !== undefined) template.label = input.label;
-      if (input.public !== undefined) template.public = input.public;
+      const updated: MapTemplateGm = {
+        ...template,
+        ...(input.area === undefined
+          ? {}
+          : {
+              area: clone(input.area),
+              affectedCells: mockTemplateCells(map.view.grid, input.area),
+            }),
+        ...(input.label === undefined ? {} : { label: input.label }),
+        ...(input.public === undefined ? {} : { public: input.public }),
+      };
+      map.view.templates = map.view.templates.map((item) =>
+        item.id === templateId ? updated : item,
+      );
       map.updatedAt = new Date().toISOString();
-      return clone(template);
+      return clone(updated);
     },
 
     async deleteMapTemplate(mapId: ParameterMapId, templateId: Id): Promise<void> {
@@ -520,6 +622,8 @@ export function createMockMapRepository(): MapRepository {
           'cell_occupied',
         );
       }
+      const from = clone(token.cell);
+      const wasVisible = isTokenVisibleToParty(map.view, token);
       if (input.cell !== undefined) token.cell = clone(input.cell);
       if (token.kind === 'creature') {
         if (input.displayName !== undefined) token.displayName = input.displayName;
@@ -527,6 +631,25 @@ export function createMockMapRepository(): MapRepository {
         if (input.layer !== undefined) token.layer = input.layer;
       }
       map.updatedAt = new Date().toISOString();
+      const table = tableOf(map.campaignId);
+      if (
+        tableState !== undefined &&
+        table !== undefined &&
+        (from.col !== token.cell.col || from.row !== token.cell.row)
+      ) {
+        table.journal.unshift({
+          type: 'tokenMoved',
+          id: nextTableId(tableState),
+          sessionId: openSession(table)?.id ?? null,
+          createdAt: map.updatedAt,
+          mapId: map.view.id,
+          tokenId: token.id,
+          tokenName: tokenName(table, token),
+          hidden: !wasVisible || !isTokenVisibleToParty(map.view, token),
+          from,
+          to: clone(token.cell),
+        });
+      }
       return clone(token);
     },
 

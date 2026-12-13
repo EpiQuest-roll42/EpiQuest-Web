@@ -38,9 +38,9 @@ describe('document title', () => {
     renderWithProviders(<RouterProvider router={router} />);
     await waitFor(() => expect(document.title).toBe('Mes campagnes · Lanterne'));
 
-    await user.click(screen.getByRole('link', { name: 'Rejoindre une campagne' }));
+    await user.click(screen.getByRole('link', { name: 'Bestiaire' }));
 
-    await waitFor(() => expect(document.title).toBe('Rejoindre une campagne · Lanterne'));
+    await waitFor(() => expect(document.title).toBe('Bestiaire · Lanterne'));
   });
 
   it('falls back to the product name when a route declares no title', async () => {

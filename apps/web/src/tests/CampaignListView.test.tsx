@@ -195,7 +195,8 @@ describe('CampaignListView', () => {
     const cards = screen.getAllByRole('article');
     expect(cards).toHaveLength(2);
     expect(cards[0]).toHaveTextContent('Ton rôle : MJ');
-    expect(cards[1]).toHaveTextContent('Ton rôle : Joueur · Mira');
+    expect(cards[1]).toHaveTextContent('Ton rôle : Joueur');
+    expect(cards[1]).toHaveTextContent('Personnage : Mira');
     for (const card of cards) {
       for (const icon of card.querySelectorAll('svg')) {
         expect(icon).toHaveAttribute('aria-hidden', 'true');
@@ -243,7 +244,7 @@ describe('CampaignListView', () => {
     expect(screen.getByRole('link', { name: /Rejoindre la partie/ })).toBeInTheDocument();
   });
 
-  it('gives a game master card the game master view, the preparation and the transfer', () => {
+  it('gives a game master card the game master view and the preparation', () => {
     mockedUseCampaignList.mockReturnValue(createScreenState({ campaigns: [campaignSummary] }));
 
     render(<CampaignListView />);
@@ -256,9 +257,6 @@ describe('CampaignListView', () => {
       'href',
       `/campagnes/${campaignSummary.id}/preparation`,
     );
-    expect(
-      within(card).getByRole('link', { name: 'Transférer le rôle de MJ… (La Mine perdue)' }),
-    ).toHaveAttribute('href', `/campagnes/${campaignSummary.id}/transferer`);
     expect(within(card).queryByRole('link', { name: /Quitter/ })).not.toBeInTheDocument();
     expect(within(card).queryByRole('link', { name: /Ouvrir ma fiche/ })).not.toBeInTheDocument();
   });
