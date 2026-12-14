@@ -6,8 +6,8 @@ describe('describeFieldError', () => {
     expect(describeFieldError({ field: 'email', code: 'required' })).toBe(
       'Ce champ est obligatoire.',
     );
-    expect(describeFieldError({ field: 'currentPassword', code: 'password_required' })).toBe(
-      'Saisissez votre mot de passe actuel.',
+    expect(describeFieldError({ field: 'currentPassword', code: 'invalid_credentials' })).toBe(
+      'Mot de passe incorrect.',
     );
   });
 

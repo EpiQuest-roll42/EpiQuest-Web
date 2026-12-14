@@ -1,42 +1,64 @@
 import type {
+  AbilityAssignmentInput,
   AbilityRolls,
-  AbilityScores,
   ActiveEffect,
   AddEffectInput,
   AddInventoryItemInput,
   CharacterActionResult,
+  CharacterGmView,
   CharacterOwnerView,
   CharacterRef,
+  CharacterSheetView,
   CharacterSummaryPage,
   CharacterView,
   CheckInput,
   CreationOptions,
   CreationStep,
   CurrencyInput,
+  HitPoints,
   HitPointsAdjustmentInput,
   Id,
   LevelUpInput,
   LevelUpOptions,
   ParameterEffectId,
-  Problem,
   RestInput,
   RollResult,
-  RuleRef,
   UpdateCharacterInput,
   UpdateCreationInput,
   UpdateInventoryItemInput,
   UpdateResourcesInput,
   UserPublic,
-  AbilityCode,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import type { ApiError } from './ApiError';
+import { clone, mockApiError, paginate } from './mockApi';
 import type { CharacterRepository } from './CharacterRepository';
+import {
+  POINT_BUY_BUDGET,
+  POINT_BUY_COSTS,
+  MOCK_MAX_LEVEL,
+  STANDARD_ARRAY,
+  abilityAssignmentError,
+  armorClassFor,
+  buildAbilityScores,
+  classFeaturesAt,
+  creationGroups,
+  creationProgress,
+  deriveSheet,
+  isAbilityCode,
+  keepValidChoices,
+  levelUpGroups,
+  levelUpHitDieAverage,
+  type MockCharacterBuild,
+  type MockChoices,
+} from './mockCharacterBuild';
 import { createMockRollResult } from './mockDice';
 import {
   MOCK_DEMO_CAMPAIGN_CHARACTERS,
   MOCK_DEMO_CAMPAIGN_NAMES,
   MOCK_DEMO_CHARACTER,
   MOCK_DEMO_CREATED_AT,
+  MOCK_DEMO_DRAFT_CHARACTER,
+  MOCK_DEMO_GAME_MASTER_PARTY,
   MOCK_DEMO_IDS,
   MOCK_DEMO_UPDATED_AT,
 } from './mockDemoData';
@@ -47,92 +69,219 @@ const OWNER: UserPublic = {
   username: MOCK_USER.username,
 };
 
-const DEFAULT_ABILITY_SCORES = { str: 15, dex: 14, con: 13, int: 12, wis: 10, cha: 8 };
-const ABILITY_CODES: AbilityCode[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const SKILL_ABILITIES: Record<string, AbilityCode> = {
-  acrobatics: 'dex',
-  'animal-handling': 'wis',
-  arcana: 'int',
-  athletics: 'str',
-  deception: 'cha',
-  history: 'int',
-  insight: 'wis',
-  intimidation: 'cha',
-  investigation: 'int',
-  medicine: 'wis',
-  nature: 'int',
-  perception: 'wis',
-  performance: 'cha',
-  persuasion: 'cha',
-  religion: 'int',
-  'sleight-of-hand': 'dex',
-  stealth: 'dex',
-  survival: 'wis',
-};
-
-function isAbilityCode(value: string): value is AbilityCode {
-  return ABILITY_CODES.some((ability) => ability === value);
+interface StoredCharacter {
+  sheet: CharacterOwnerView;
+  build: MockCharacterBuild;
 }
 
 interface MockCharacterState {
-  characters: Map<string, CharacterOwnerView>;
+  characters: Map<string, StoredCharacter>;
   rolledAbilityScores: Map<string, number[]>;
-  choices: Map<string, UpdateCreationInput['choices']>;
   nextId: number;
 }
 
-function createState(): MockCharacterState {
-  const demoCharacter = completeCreation(
-    createDraftCharacter(MOCK_DEMO_CHARACTER.id, MOCK_DEMO_CHARACTER.name),
-  );
-  demoCharacter.species = MOCK_DEMO_CHARACTER.species;
-  demoCharacter.class = MOCK_DEMO_CHARACTER.class;
-  demoCharacter.background = { id: 'mock-traveler', name: 'Voyageur' };
-  demoCharacter.campaign = {
-    id: MOCK_DEMO_IDS.playerCampaign,
-    name: MOCK_DEMO_CAMPAIGN_NAMES.player,
-  };
-  demoCharacter.notes = 'À la recherche des anciennes routes des Brumes du Nord.';
-  demoCharacter.createdAt = MOCK_DEMO_CREATED_AT;
-  demoCharacter.updatedAt = MOCK_DEMO_UPDATED_AT;
-
-  const campaignCharacters = MOCK_DEMO_CAMPAIGN_CHARACTERS.filter(
-    ({ character }) => character.id !== demoCharacter.id,
-  ).map(({ character, campaign }) => {
-    const campaignCharacter = completeCreation(createDraftCharacter(character.id, character.name));
-    campaignCharacter.species = character.species;
-    campaignCharacter.class = character.class;
-    campaignCharacter.campaign = campaign;
-    campaignCharacter.createdAt = MOCK_DEMO_CREATED_AT;
-    campaignCharacter.updatedAt = MOCK_DEMO_UPDATED_AT;
-    return campaignCharacter;
-  });
-
-  return {
-    characters: new Map(
-      [demoCharacter, ...campaignCharacters].map((character) => [character.id, character]),
-    ),
-    rolledAbilityScores: new Map(),
-    choices: new Map(),
-    nextId: 22,
-  };
+interface DemoCharacter {
+  id: Id;
+  name: string;
+  level: number;
+  owner: UserPublic;
+  campaign: { id: Id; name: string } | null;
+  baseAbilities: AbilityAssignmentInput | null;
+  choices: MockChoices;
+  isDraft?: boolean;
 }
 
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-  errors?: Problem['errors'],
-): Problem {
+const GUARDIAN_CHOICES: MockChoices = {
+  species: ['mock-human'],
+  'mock-human-language': ['runic'],
+  class: ['mock-guardian'],
+  background: ['mock-traveler'],
+  'mock-traveler-languages': ['sylvan', 'tidal'],
+  'mock-guardian-skills': ['athletics', 'perception'],
+  'mock-guardian-armor': ['chain-coat'],
+  'mock-guardian-weapons': ['blade-and-shield'],
+};
+
+function demoCharacters(): DemoCharacter[] {
+  const [solo, longName] = MOCK_DEMO_CAMPAIGN_CHARACTERS.filter(
+    ({ character }) => character.id !== MOCK_DEMO_CHARACTER.id,
+  );
+  const [arwen, borin] = MOCK_DEMO_GAME_MASTER_PARTY;
+  const characters: DemoCharacter[] = [
+    {
+      id: MOCK_DEMO_CHARACTER.id,
+      name: MOCK_DEMO_CHARACTER.name,
+      level: MOCK_DEMO_CHARACTER.level,
+      owner: OWNER,
+      campaign: { id: MOCK_DEMO_IDS.playerCampaign, name: MOCK_DEMO_CAMPAIGN_NAMES.player },
+      baseAbilities: { str: 15, dex: 12, con: 14, int: 8, wis: 13, cha: 10 },
+      choices: GUARDIAN_CHOICES,
+    },
+  ];
+  if (solo !== undefined) {
+    characters.push({
+      id: solo.character.id,
+      name: solo.character.name,
+      level: solo.character.level,
+      owner: OWNER,
+      campaign: solo.campaign,
+      baseAbilities: { str: 8, dex: 14, con: 13, int: 15, wis: 12, cha: 10 },
+      choices: {
+        species: ['mock-tidekin'],
+        'mock-tidekin-abilities': ['int', 'con'],
+        class: ['mock-weaver'],
+        background: ['mock-traveler'],
+        'mock-traveler-languages': ['runic', 'deep'],
+        'mock-weaver-skills': ['arcana', 'investigation'],
+        'mock-weaver-weapon': ['staff'],
+        'mock-weaver-focus': ['focus-stone'],
+        'mock-weaver-pack': ['scholar-pack'],
+        'mock-weaver-cantrips': ['mock-lumen', 'mock-spark', 'mock-phantom-hand'],
+        'mock-weaver-spells': ['mock-frost-dart', 'mock-mist-shield'],
+      },
+    });
+  }
+  if (longName !== undefined) {
+    characters.push({
+      id: longName.character.id,
+      name: longName.character.name,
+      level: longName.character.level,
+      owner: OWNER,
+      campaign: longName.campaign,
+      baseAbilities: { str: 15, dex: 13, con: 14, int: 10, wis: 12, cha: 8 },
+      choices: GUARDIAN_CHOICES,
+    });
+  }
+  const gameMasterCampaign = {
+    id: MOCK_DEMO_IDS.gameMasterCampaign,
+    name: MOCK_DEMO_CAMPAIGN_NAMES.gameMaster,
+  };
+  if (arwen !== undefined) {
+    characters.push({
+      id: arwen.character.id,
+      name: arwen.character.name,
+      level: arwen.character.level,
+      owner: arwen.owner,
+      campaign: gameMasterCampaign,
+      baseAbilities: { str: 12, dex: 15, con: 13, int: 8, wis: 14, cha: 10 },
+      choices: {
+        species: ['mock-sylvan'],
+        class: ['mock-pathfinder'],
+        background: ['mock-traveler'],
+        'mock-traveler-languages': ['runic', 'tidal'],
+        'mock-pathfinder-skills': ['perception', 'stealth', 'nature'],
+        'mock-pathfinder-armor': ['leather'],
+        'mock-pathfinder-weapons': ['two-shortblades'],
+        'mock-pathfinder-pack': ['trail-pack'],
+        'mock-pathfinder-spells': ['mock-mending-light', 'mock-aura-sense'],
+      },
+    });
+  }
+  if (borin !== undefined) {
+    characters.push({
+      id: borin.character.id,
+      name: borin.character.name,
+      level: borin.character.level,
+      owner: borin.owner,
+      campaign: gameMasterCampaign,
+      baseAbilities: { str: 14, dex: 8, con: 13, int: 10, wis: 15, cha: 12 },
+      choices: {
+        species: ['mock-stoneborn'],
+        class: ['mock-cantor'],
+        background: ['mock-traveler'],
+        'mock-traveler-languages': ['sylvan', 'deep'],
+        'mock-cantor-skills': ['medicine', 'persuasion'],
+        'mock-cantor-weapon': ['mace'],
+        'mock-cantor-armor': ['brigandine'],
+        'mock-cantor-cantrips': ['mock-lumen', 'mock-blessed-ember'],
+        'mock-cantor-spells': ['mock-mending-light', 'mock-path-blessing', 'mock-aura-sense'],
+      },
+    });
+  }
+  characters.push({
+    id: MOCK_DEMO_DRAFT_CHARACTER.id,
+    name: MOCK_DEMO_DRAFT_CHARACTER.name,
+    level: MOCK_DEMO_DRAFT_CHARACTER.level,
+    owner: OWNER,
+    campaign: null,
+    baseAbilities: null,
+    choices: { species: ['mock-sylvan'], class: ['mock-weaver'] },
+    isDraft: true,
+  });
+  return characters;
+}
+
+function createDemoCharacter(demo: DemoCharacter): StoredCharacter {
+  const build: MockCharacterBuild = {
+    characterId: demo.id,
+    level: demo.level,
+    abilityMethod: demo.baseAbilities === null ? null : 'standardArray',
+    baseAbilities: demo.baseAbilities,
+    choices: keepValidChoices(demo.choices, demo.level),
+  };
+  const sheet = createSheet(demo.id, demo.name, build);
+  if (demo.isDraft !== true) {
+    sheet.status = 'active';
+    delete sheet.creation;
+  }
+  sheet.owner = demo.owner;
+  sheet.campaign = demo.campaign;
+  sheet.createdAt = MOCK_DEMO_CREATED_AT;
+  sheet.updatedAt = MOCK_DEMO_UPDATED_AT;
+  sheet.currency = { cp: 12, sp: 30, ep: 0, gp: 18, pp: 0 };
+  return { sheet, build };
+}
+
+function createState(): MockCharacterState {
+  const characters = demoCharacters().map(createDemoCharacter);
+  const mira = characters.find(({ sheet }) => sheet.id === MOCK_DEMO_CHARACTER.id);
+  if (mira !== undefined && mira.sheet.hitPoints !== null) {
+    mira.sheet.notes = 'À la recherche des anciennes routes des Brumes du Nord.';
+    mira.sheet.hitPoints = { ...mira.sheet.hitPoints, current: mira.sheet.hitPoints.max - 7 };
+    mira.sheet.hitDice = { die: 'd10', total: 3, remaining: 2 };
+    const effects: ActiveEffect[] = [
+      {
+        id: '00000000-0000-4000-8700-000000000001',
+        effect: {
+          type: 'free',
+          name: 'Bénédiction du phare',
+          description: '+1 aux jets de sauvegarde.',
+          trigger: 'none',
+          durationRounds: 10,
+        },
+        source: null,
+        remainingRounds: 8,
+        hiddenFromPlayers: false,
+      },
+      {
+        id: '00000000-0000-4000-8700-000000000002',
+        effect: {
+          type: 'free',
+          name: 'Malédiction latente',
+          description: 'Se déclenchera au prochain coucher du soleil.',
+          trigger: 'none',
+        },
+        source: null,
+        remainingRounds: null,
+        hiddenFromPlayers: true,
+      },
+    ];
+    Object.assign(mira.sheet, { effects });
+  }
+  const tobin = characters.find(({ sheet }) => sheet.name === 'Tobin');
+  const tobinSlot = tobin?.sheet.spellcasting?.slots[0];
+  if (tobinSlot !== undefined) {
+    tobinSlot.used = 1;
+  }
+  const arwen = characters.find(({ sheet }) => sheet.id === MOCK_DEMO_IDS.arwen);
+  if (arwen !== undefined && arwen.sheet.hitPoints !== null) {
+    arwen.sheet.hitPoints = { ...arwen.sheet.hitPoints, current: 24 };
+    arwen.sheet.notes = 'Notes privées de Lysandre.';
+  }
   return {
-    type,
-    title,
-    status,
-    detail,
-    instance,
-    ...(errors === undefined ? {} : { errors }),
+    characters: new Map(characters.map((character) => [character.sheet.id, character])),
+    rolledAbilityScores: new Map(),
+    nextId: 22,
   };
 }
 
@@ -142,74 +291,34 @@ function createId(state: MockCharacterState): string {
   return id;
 }
 
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
-function abilityScores(values: Record<keyof typeof DEFAULT_ABILITY_SCORES, number>): AbilityScores {
-  return {
-    str: { score: values.str, modifier: Math.floor((values.str - 10) / 2) },
-    dex: { score: values.dex, modifier: Math.floor((values.dex - 10) / 2) },
-    con: { score: values.con, modifier: Math.floor((values.con - 10) / 2) },
-    int: { score: values.int, modifier: Math.floor((values.int - 10) / 2) },
-    wis: { score: values.wis, modifier: Math.floor((values.wis - 10) / 2) },
-    cha: { score: values.cha, modifier: Math.floor((values.cha - 10) / 2) },
-  };
-}
-
-function createDraftCharacter(id: string, name: string): CharacterOwnerView {
+function createSheet(id: string, name: string, build: MockCharacterBuild): CharacterOwnerView {
   const now = new Date().toISOString();
   return {
     view: 'owner',
     id,
     name,
     status: 'draft',
-    level: 1,
+    level: build.level,
     owner: OWNER,
-    species: null,
-    class: null,
     subclass: null,
-    background: null,
-    abilities: null,
-    proficiencyBonus: 2,
-    armorClass: null,
-    initiative: null,
-    speed: null,
-    passivePerception: null,
-    hitPoints: null,
-    hitDice: null,
     deathSaves: { successes: 0, failures: 0 },
-    savingThrows: [],
-    skills: [],
-    proficiencies: { armor: [], weapons: [], tools: [], languages: [] },
-    features: [],
-    spellcasting: null,
-    inventory: [],
     currency: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0 },
-    carryWeight: null,
     effects: [],
     campaign: null,
-    creation: { abilityMethod: null, completedSteps: [], warnings: [] },
+    creation: { abilityMethod: build.abilityMethod, ...creationProgress(build) },
     rulesetVersion: 'mock-ruleset',
     createdAt: now,
     updatedAt: now,
     notes: '',
+    ...deriveSheet(build),
   };
 }
 
 function notFound(characterId: string, instance = `/characters/${characterId}`): ApiError {
-  return new ApiError(
-    createProblem(
-      404,
-      '/problems/not-found',
-      'Not Found',
-      'The requested character was not found.',
-      instance,
-    ),
-  );
+  return mockApiError(404, 'The requested character was not found.', instance);
 }
 
-function getCharacter(state: MockCharacterState, characterId: string): CharacterOwnerView {
+function getStored(state: MockCharacterState, characterId: string): StoredCharacter {
   const character = state.characters.get(characterId);
   if (character === undefined) {
     throw notFound(characterId);
@@ -226,6 +335,55 @@ function isActiveCharacter(character: CharacterOwnerView): character is ActiveCh
   return (
     character.status === 'active' && character.hitPoints !== null && character.hitDice !== null
   );
+}
+
+function isOwnedByUser(character: CharacterOwnerView): boolean {
+  return character.owner.id === OWNER.id;
+}
+
+function project(character: CharacterOwnerView): CharacterView {
+  if (isOwnedByUser(character)) {
+    return {
+      ...clone(character),
+      effects: clone(character.effects.filter(({ hiddenFromPlayers }) => !hiddenFromPlayers)),
+    };
+  }
+  if (character.campaign?.id === MOCK_DEMO_IDS.gameMasterCampaign) {
+    const sheet: CharacterGmView = { ...clone(character), view: 'gm' };
+    Reflect.deleteProperty(sheet, 'notes');
+    return sheet;
+  }
+  if (character.hitPoints === null || character.species === null || character.class === null) {
+    throw notFound(character.id);
+  }
+  return {
+    view: 'party',
+    id: character.id,
+    name: character.name,
+    owner: clone(character.owner),
+    level: character.level,
+    species: clone(character.species),
+    class: clone(character.class),
+    hitPoints: clone(character.hitPoints),
+    conditions: character.effects
+      .filter(({ hiddenFromPlayers }) => !hiddenFromPlayers)
+      .map(({ effect }) => ({
+        name: effect.type === 'free' ? effect.name : effect.type,
+        condition: null,
+      })),
+  };
+}
+
+function projectSheet(character: CharacterOwnerView): CharacterSheetView {
+  const view = project(character);
+  if (view.view === 'party') {
+    throw mockApiError(
+      403,
+      'Only the owner or the game master can change this character.',
+      `/characters/${character.id}`,
+    );
+  }
+  return view;
 }
 
 function toSummary(character: CharacterOwnerView) {
@@ -259,37 +417,38 @@ function createCharacterRoll(
   });
 }
 
-function createRuleRef(id: string, name: string): RuleRef {
-  return { id, name };
+function signed(value: number): string {
+  return value < 0 ? `${value}` : `+${value}`;
 }
 
 function updateTimestamp(character: CharacterOwnerView): void {
   character.updatedAt = new Date().toISOString();
 }
 
+function refreshDerived(stored: StoredCharacter): void {
+  const { sheet, build } = stored;
+  Object.assign(sheet, deriveSheet(build));
+  sheet.level = build.level;
+  if (sheet.creation !== undefined) {
+    sheet.creation = { abilityMethod: build.abilityMethod, ...creationProgress(build) };
+  }
+}
+
 function createCreationOptions(
+  stored: StoredCharacter,
   step: CreationStep,
   rolledValues: number[] | undefined,
 ): CreationOptions {
   return {
     step,
-    groups: [],
+    groups: creationGroups(step, stored.build.choices, stored.build.level),
     ...(step === 'abilities'
       ? {
           abilities: {
             methods: ['pointBuy', 'standardArray', 'roll'],
-            pointBuyBudget: 27,
-            pointBuyCosts: [
-              { score: 8, cost: 0 },
-              { score: 9, cost: 1 },
-              { score: 10, cost: 2 },
-              { score: 11, cost: 3 },
-              { score: 12, cost: 4 },
-              { score: 13, cost: 5 },
-              { score: 14, cost: 7 },
-              { score: 15, cost: 9 },
-            ],
-            standardArray: [15, 14, 13, 12, 10, 8],
+            pointBuyBudget: POINT_BUY_BUDGET,
+            pointBuyCosts: [...POINT_BUY_COSTS],
+            standardArray: [...STANDARD_ARRAY],
             rolledValues: rolledValues ?? null,
           },
         }
@@ -297,114 +456,143 @@ function createCreationOptions(
   };
 }
 
-function completeCreation(character: CharacterOwnerView): CharacterOwnerView {
-  const scores = character.abilities ?? abilityScores(DEFAULT_ABILITY_SCORES);
-  const dexterityModifier = scores.dex.modifier;
-  const constitutionModifier = scores.con.modifier;
-  const hitPointMaximum = Math.max(1, 10 + constitutionModifier);
-  const completedCharacter: CharacterOwnerView = {
-    ...character,
-    status: 'active',
-    species: createRuleRef('human', 'Humain'),
-    class: createRuleRef('fighter', 'Guerrier'),
-    background: createRuleRef('soldier', 'Soldat'),
-    abilities: scores,
-    armorClass: {
-      value: 10 + dexterityModifier,
-      parts: [
-        { source: { kind: 'base', ref: 'base' }, value: 10 },
-        { source: { kind: 'ability', ref: 'dex' }, value: dexterityModifier },
-      ],
-    },
-    initiative: {
-      value: dexterityModifier,
-      parts: [{ source: { kind: 'ability', ref: 'dex' }, value: dexterityModifier }],
-    },
-    speed: 9,
-    passivePerception: {
-      value: 10 + scores.wis.modifier,
-      parts: [{ source: { kind: 'base', ref: 'base' }, value: 10 }],
-    },
-    hitPoints: { current: hitPointMaximum, max: hitPointMaximum, temporary: 0 },
-    hitDice: { die: 'd10', total: 1, remaining: 1 },
-    carryWeight: { current: 0, capacity: scores.str.score * 7.5 },
-  };
-  delete completedCharacter.creation;
-  updateTimestamp(completedCharacter);
-  return completedCharacter;
+function findChoiceGroup(stored: StoredCharacter, groupId: string) {
+  const steps: CreationStep[] = [
+    'species',
+    'class',
+    'background',
+    'proficiencies',
+    'equipment',
+    'spells',
+  ];
+  return steps
+    .flatMap((step) => creationGroups(step, stored.build.choices, stored.build.level))
+    .find(({ id }) => id === groupId);
 }
 
-export function createMockCharacterRepository(): CharacterRepository {
+function levelUpOptions(
+  stored: StoredCharacter,
+  character: ActiveCharacter,
+  instance: string,
+): LevelUpOptions {
+  if (character.level >= MOCK_MAX_LEVEL) {
+    throw mockApiError(409, 'The character is already at the maximum level.', instance, [
+      { field: 'level', code: 'level_max_reached' },
+    ]);
+  }
+  const toLevel = character.level + 1;
+  const average = levelUpHitDieAverage(character.hitDice.die);
+  if (average === null) {
+    throw mockApiError(409, 'The hit die of the character is unknown.', instance);
+  }
+  return {
+    fromLevel: character.level,
+    toLevel,
+    hitPoints: { die: character.hitDice.die, average },
+    grantedFeatures: classFeaturesAt(stored.build.choices, toLevel),
+    groups: levelUpGroups(stored.build.choices, toLevel),
+    abilityIncrease: toLevel % 4 === 0 ? { points: 2, maxPerAbility: 2, cap: 20 } : null,
+  };
+}
+
+export interface MockCharacterRepository extends CharacterRepository {
+  assignCampaign(characterId: Id, campaign: { id: Id; name: string } | null): void;
+  syncFromTable(characterId: Id, live: { hitPoints: HitPoints; effects: ActiveEffect[] }): void;
+  setCombatLookup(isInCombat: (characterId: Id) => boolean): void;
+}
+
+export function createMockCharacterRepository(): MockCharacterRepository {
   const state = createState();
+  let isInCombat: (characterId: Id) => boolean = () => false;
 
   function getSheet(characterId: string): CharacterOwnerView {
-    return getCharacter(state, characterId);
+    return getStored(state, characterId).sheet;
   }
 
   function getActiveSheet(characterId: string, instance: string): ActiveCharacter {
     const character = getSheet(characterId);
     if (!isActiveCharacter(character)) {
-      throw new ApiError(
-        createProblem(
-          409,
-          '/problems/conflict',
-          'Conflict',
-          'The character must be finalized before performing this action.',
-          instance,
-        ),
+      throw mockApiError(
+        409,
+        'The character must be finalized before performing this action.',
+        instance,
       );
     }
     return character;
+  }
+
+  function getDraft(characterId: string, instance: string): StoredCharacter {
+    const stored = getStored(state, characterId);
+    if (stored.sheet.status !== 'draft' || stored.sheet.creation === undefined) {
+      throw mockApiError(409, 'Only draft characters can be changed during creation.', instance, [
+        { field: 'character', code: 'character_not_draft' },
+      ]);
+    }
+    return stored;
   }
 
   function createActionResult(
     character: CharacterOwnerView,
     rolls: RollResult[] = [],
   ): CharacterActionResult {
-    return { character: clone(character), rolls: clone(rolls) };
+    return { character: projectSheet(character), rolls: clone(rolls) };
   }
 
   return {
-    async list(params): Promise<CharacterSummaryPage> {
-      const characters = [...state.characters.values()].filter(
-        (character) => params?.status === undefined || character.status === params.status,
-      );
-      const start = params?.cursor === undefined ? 0 : Number(params.cursor);
-      const limit = params?.limit ?? 20;
-      if (
-        !Number.isInteger(start) ||
-        start < 0 ||
-        !Number.isInteger(limit) ||
-        limit < 1 ||
-        limit > 100
-      ) {
-        throw new ApiError(
-          createProblem(
-            400,
-            '/problems/validation-error',
-            'Bad Request',
-            'The cursor or limit is invalid.',
-            '/characters',
-          ),
-        );
+    assignCampaign(characterId, campaign) {
+      const stored = state.characters.get(characterId);
+      if (stored !== undefined) {
+        stored.sheet.campaign = campaign === null ? null : { ...campaign };
       }
+    },
 
-      const items = characters.slice(start, start + limit).map(toSummary);
-      const nextOffset = start + items.length;
-      return clone({
-        items,
-        nextCursor: nextOffset < characters.length ? String(nextOffset) : null,
-      });
+    setCombatLookup(lookup) {
+      isInCombat = lookup;
+    },
+
+    syncFromTable(characterId, live) {
+      const stored = state.characters.get(characterId);
+      if (stored === undefined || stored.sheet.hitPoints === null) {
+        return;
+      }
+      stored.sheet = {
+        ...stored.sheet,
+        hitPoints: {
+          ...stored.sheet.hitPoints,
+          current: Math.min(stored.sheet.hitPoints.max, live.hitPoints.current),
+          temporary: live.hitPoints.temporary,
+        },
+        effects: clone(live.effects),
+      };
+    },
+
+    async list(params): Promise<CharacterSummaryPage> {
+      const characters = [...state.characters.values()]
+        .map(({ sheet }) => sheet)
+        .filter(
+          (character) =>
+            isOwnedByUser(character) &&
+            (params?.status === undefined || character.status === params.status),
+        );
+      return paginate(characters.map(toSummary), params, '/characters');
     },
 
     async create(input) {
-      const character = createDraftCharacter(createId(state), input.name);
-      state.characters.set(character.id, character);
-      return clone(character);
+      const id = createId(state);
+      const build: MockCharacterBuild = {
+        characterId: id,
+        level: 1,
+        abilityMethod: null,
+        baseAbilities: null,
+        choices: {},
+      };
+      const stored = { sheet: createSheet(id, input.name, build), build };
+      state.characters.set(id, stored);
+      return clone(stored.sheet);
     },
 
     async get(characterId): Promise<CharacterView> {
-      return clone(getSheet(characterId));
+      return project(getSheet(characterId));
     },
 
     async update(characterId, input: UpdateCharacterInput) {
@@ -424,7 +612,6 @@ export function createMockCharacterRepository(): CharacterRepository {
         throw notFound(characterId);
       }
       state.rolledAbilityScores.delete(characterId);
-      state.choices.delete(characterId);
     },
 
     async addEffect(characterId, input: AddEffectInput): Promise<ActiveEffect> {
@@ -452,84 +639,87 @@ export function createMockCharacterRepository(): CharacterRepository {
     },
 
     async getCreationOptions(characterId, step): Promise<CreationOptions> {
-      const character = getSheet(characterId);
-      if (character.status !== 'draft') {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'Creation options are only available for draft characters.',
-            `/characters/${characterId}/creation/options`,
-          ),
-        );
-      }
-      return clone(createCreationOptions(step, state.rolledAbilityScores.get(characterId)));
+      const stored = getDraft(characterId, `/characters/${characterId}/creation/options`);
+      return clone(createCreationOptions(stored, step, state.rolledAbilityScores.get(characterId)));
     },
 
     async updateCreation(characterId, input: UpdateCreationInput) {
-      const character = getSheet(characterId);
-      if (character.status !== 'draft' || character.creation === undefined) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'Only draft characters can be updated during creation.',
-            `/characters/${characterId}/creation`,
-          ),
-        );
-      }
-      if (input.abilityMethod !== undefined) {
-        character.creation.abilityMethod = input.abilityMethod;
-        if (!character.creation.completedSteps.includes('abilities')) {
-          character.creation.completedSteps.push('abilities');
-        }
+      const instance = `/characters/${characterId}/creation`;
+      const stored = getDraft(characterId, instance);
+      const build: MockCharacterBuild = clone(stored.build);
+      if (input.abilityMethod !== undefined && input.abilityMethod !== build.abilityMethod) {
+        build.abilityMethod = input.abilityMethod;
+        build.baseAbilities = null;
       }
       if (input.abilityAssignment !== undefined) {
-        character.abilities = abilityScores(input.abilityAssignment);
+        if (build.abilityMethod === null) {
+          throw mockApiError(400, 'Choose an ability method first.', instance, [
+            { field: 'abilityMethod', code: 'required' },
+          ]);
+        }
+        const error = abilityAssignmentError(
+          build.abilityMethod,
+          input.abilityAssignment,
+          state.rolledAbilityScores.get(characterId),
+        );
+        if (error !== null) {
+          throw mockApiError(400, 'The ability scores are not allowed.', instance, [
+            { field: 'abilityAssignment', code: error },
+          ]);
+        }
+        build.baseAbilities = clone(input.abilityAssignment);
       }
-      if (input.choices !== undefined) {
-        state.choices.set(characterId, clone(input.choices));
+      for (const selection of input.choices ?? []) {
+        const group = findChoiceGroup({ sheet: stored.sheet, build }, selection.groupId);
+        const field = `choices.${selection.groupId}`;
+        if (
+          group === undefined ||
+          selection.optionIds.some((optionId) => !group.options.some(({ id }) => id === optionId))
+        ) {
+          throw mockApiError(400, 'This choice is not allowed.', instance, [
+            { field, code: 'choice_not_allowed' },
+          ]);
+        }
+        if (selection.optionIds.length > group.choose) {
+          throw mockApiError(400, 'Too many options were chosen.', instance, [
+            { field, code: 'too_many_choices' },
+          ]);
+        }
+        build.choices = keepValidChoices(
+          { ...build.choices, [selection.groupId]: [...new Set(selection.optionIds)] },
+          build.level,
+        );
       }
-      updateTimestamp(character);
-      return clone(character);
+      stored.build = build;
+      refreshDerived(stored);
+      updateTimestamp(stored.sheet);
+      return clone(stored.sheet);
     },
 
     async finalizeCreation(characterId) {
-      const character = getSheet(characterId);
-      if (character.status !== 'draft') {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The character has already been finalized.',
-            `/characters/${characterId}/creation/finalize`,
-          ),
-        );
+      const instance = `/characters/${characterId}/creation/finalize`;
+      const stored = getStored(state, characterId);
+      if (stored.sheet.status !== 'draft' || stored.sheet.creation === undefined) {
+        throw mockApiError(409, 'The character has already been finalized.', instance, [
+          { field: 'character', code: 'character_not_draft' },
+        ]);
       }
-      const completedCharacter = completeCreation(character);
-      state.characters.set(characterId, completedCharacter);
-      return clone(completedCharacter);
+      if (stored.sheet.creation.warnings.length > 0) {
+        throw mockApiError(400, 'The character creation is not complete.', instance, [
+          { field: 'creation', code: 'creation_incomplete' },
+        ]);
+      }
+      stored.sheet.status = 'active';
+      delete stored.sheet.creation;
+      updateTimestamp(stored.sheet);
+      return clone(stored.sheet);
     },
 
     async rollAbilityScores(characterId): Promise<AbilityRolls> {
-      const character = getSheet(characterId);
-      if (character.status !== 'draft') {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'Ability scores can only be rolled during character creation.',
-            `/characters/${characterId}/creation/abilities/roll`,
-          ),
-        );
-      }
+      const stored = getDraft(characterId, `/characters/${characterId}/creation/ability-rolls`);
       const rolls = Array.from({ length: 6 }, (_, index) =>
         createCharacterRoll(
-          character,
+          stored.sheet,
           '4d6kh3',
           { type: 'abilityScore', ref: null },
           'private',
@@ -540,6 +730,10 @@ export function createMockCharacterRepository(): CharacterRepository {
         characterId,
         rolls.map((roll) => roll.total),
       );
+      if (stored.build.abilityMethod === 'roll') {
+        stored.build.baseAbilities = null;
+        refreshDerived(stored);
+      }
       return { rolls: clone(rolls) };
     },
 
@@ -557,22 +751,36 @@ export function createMockCharacterRepository(): CharacterRepository {
       }
 
       if (input.kind === 'damage') {
-        character.hitPoints.current = Math.max(0, character.hitPoints.current - amount);
+        const absorbed = Math.min(character.hitPoints.temporary, amount);
+        character.hitPoints = {
+          ...character.hitPoints,
+          temporary: character.hitPoints.temporary - absorbed,
+          current: Math.max(0, character.hitPoints.current - (amount - absorbed)),
+        };
       } else if (input.kind === 'healing') {
-        character.hitPoints.current = Math.min(
-          character.hitPoints.max,
-          character.hitPoints.current + amount,
-        );
+        character.hitPoints = {
+          ...character.hitPoints,
+          current: Math.min(character.hitPoints.max, character.hitPoints.current + amount),
+        };
       } else {
-        character.hitPoints.temporary = Math.max(character.hitPoints.temporary, amount);
+        character.hitPoints = {
+          ...character.hitPoints,
+          temporary: Math.max(character.hitPoints.temporary, amount),
+        };
       }
       updateTimestamp(character);
       return createActionResult(character, rolls);
     },
 
     async takeRest(characterId, input: RestInput) {
-      const instance = `/characters/${characterId}/rest`;
+      const instance = `/characters/${characterId}/rests`;
       const character = getActiveSheet(characterId, instance);
+      if (isInCombat(characterId)) {
+        throw mockApiError(409, 'The character is in an active combat.', instance, [
+          { field: 'character', code: 'character_in_combat' },
+        ]);
+      }
+      const rolls: RollResult[] = [];
       if (input.type === 'long') {
         character.hitPoints = {
           ...character.hitPoints,
@@ -580,10 +788,10 @@ export function createMockCharacterRepository(): CharacterRepository {
           temporary: 0,
         };
         character.hitDice = {
-          ...character.hitDice!,
+          ...character.hitDice,
           remaining: Math.min(
-            character.hitDice!.total,
-            character.hitDice!.remaining + Math.max(1, Math.floor(character.hitDice!.total / 2)),
+            character.hitDice.total,
+            character.hitDice.remaining + Math.max(1, Math.floor(character.hitDice.total / 2)),
           ),
         };
         character.deathSaves = { successes: 0, failures: 0 };
@@ -595,81 +803,72 @@ export function createMockCharacterRepository(): CharacterRepository {
         }
       } else {
         const hitDiceToSpend = input.hitDiceToSpend ?? 0;
-        if (hitDiceToSpend < 0 || hitDiceToSpend > character.hitDice!.remaining) {
-          throw new ApiError(
-            createProblem(
-              400,
-              '/problems/validation-error',
-              'Bad Request',
-              'The number of hit dice to spend is invalid.',
-              instance,
-              [{ field: 'hitDiceToSpend', code: 'out_of_range' }],
-            ),
-          );
+        if (hitDiceToSpend < 0 || hitDiceToSpend > character.hitDice.remaining) {
+          throw mockApiError(400, 'The number of hit dice to spend is invalid.', instance, [
+            { field: 'hitDiceToSpend', code: 'out_of_range' },
+          ]);
         }
-        character.hitDice!.remaining -= hitDiceToSpend;
-        character.hitPoints.current = Math.min(
-          character.hitPoints.max,
-          character.hitPoints.current + hitDiceToSpend * 6,
-        );
+        if (hitDiceToSpend > 0) {
+          const constitution = (character.abilities?.con.modifier ?? 0) * hitDiceToSpend;
+          const roll = createCharacterRoll(
+            character,
+            `${hitDiceToSpend}${character.hitDice.die}${constitution === 0 ? '' : signed(constitution)}`,
+            { type: 'healing', ref: null },
+          );
+          rolls.push(roll);
+          character.hitDice = {
+            ...character.hitDice,
+            remaining: character.hitDice.remaining - hitDiceToSpend,
+          };
+          character.hitPoints = {
+            ...character.hitPoints,
+            current: Math.min(
+              character.hitPoints.max,
+              character.hitPoints.current + Math.max(0, roll.total),
+            ),
+          };
+        }
       }
       updateTimestamp(character);
-      return createActionResult(character);
+      return createActionResult(character, rolls);
     },
 
     async updateResources(characterId, input: UpdateResourcesInput) {
       const character = getActiveSheet(characterId, `/characters/${characterId}/resources`);
       if (input.hitDiceRemaining !== undefined) {
-        if (
-          input.hitDiceRemaining < 0 ||
-          input.hitDiceRemaining > (character.hitDice?.total ?? 0)
-        ) {
-          throw new ApiError(
-            createProblem(
-              400,
-              '/problems/validation-error',
-              'Bad Request',
-              'The remaining hit dice count is invalid.',
-              `/characters/${characterId}/resources`,
-              [{ field: 'hitDiceRemaining', code: 'out_of_range' }],
-            ),
+        if (input.hitDiceRemaining < 0 || input.hitDiceRemaining > character.hitDice.total) {
+          throw mockApiError(
+            400,
+            'The remaining hit dice count is invalid.',
+            `/characters/${characterId}/resources`,
+            [{ field: 'hitDiceRemaining', code: 'out_of_range' }],
           );
         }
-        if (character.hitDice !== null) {
-          character.hitDice.remaining = input.hitDiceRemaining;
-        }
+        character.hitDice.remaining = input.hitDiceRemaining;
       }
       if (input.spellSlotsUsed !== undefined) {
         if (character.spellcasting === null) {
-          throw new ApiError(
-            createProblem(
-              409,
-              '/problems/conflict',
-              'Conflict',
-              'The character does not have spell slots.',
-              `/characters/${characterId}/resources`,
-            ),
+          throw mockApiError(
+            409,
+            'The character does not have spell slots.',
+            `/characters/${characterId}/resources`,
           );
         }
         for (const usage of input.spellSlotsUsed) {
           const slot = character.spellcasting.slots.find((item) => item.level === usage.level);
           if (slot === undefined || usage.used < 0 || usage.used > slot.max) {
-            throw new ApiError(
-              createProblem(
-                400,
-                '/problems/validation-error',
-                'Bad Request',
-                'The spell slot usage is invalid.',
-                `/characters/${characterId}/resources`,
-                [{ field: 'spellSlotsUsed', code: 'out_of_range' }],
-              ),
+            throw mockApiError(
+              400,
+              'The spell slot usage is invalid.',
+              `/characters/${characterId}/resources`,
+              [{ field: 'spellSlotsUsed', code: 'out_of_range' }],
             );
           }
           slot.used = usage.used;
         }
       }
       updateTimestamp(character);
-      return clone(character);
+      return projectSheet(character);
     },
 
     async addInventoryItem(characterId, input: AddInventoryItemInput) {
@@ -678,7 +877,7 @@ export function createMockCharacterRepository(): CharacterRepository {
         input.source === 'srd'
           ? {
               id: createId(state),
-              item: createRuleRef(input.itemId, input.itemId),
+              item: { id: input.itemId, name: input.itemId },
               customName: null,
               quantity: input.quantity,
               equipped: false,
@@ -694,7 +893,7 @@ export function createMockCharacterRepository(): CharacterRepository {
             };
       character.inventory.push(entry);
       updateTimestamp(character);
-      return clone(character);
+      return projectSheet(character);
     },
 
     async updateInventoryItem(characterId, entryId: Id, input: UpdateInventoryItemInput) {
@@ -708,9 +907,12 @@ export function createMockCharacterRepository(): CharacterRepository {
       }
       if (input.equipped !== undefined) {
         entry.equipped = input.equipped;
+        if (character.abilities !== null) {
+          character.armorClass = armorClassFor(character.abilities, character.inventory);
+        }
       }
       updateTimestamp(character);
-      return clone(character);
+      return projectSheet(character);
     },
 
     async removeInventoryItem(characterId, entryId: Id): Promise<void> {
@@ -727,99 +929,156 @@ export function createMockCharacterRepository(): CharacterRepository {
       const character = getActiveSheet(characterId, `/characters/${characterId}/currency`);
       character.currency = clone(input);
       updateTimestamp(character);
-      return clone(character);
+      return projectSheet(character);
     },
 
     async rollCheck(characterId, input: CheckInput): Promise<RollResult> {
       const character = getActiveSheet(characterId, `/characters/${characterId}/checks`);
-      const type = input.type === 'death' ? 'death' : input.type;
-      const ref = input.type === 'death' ? null : input.key;
-      const abilityCode =
-        input.type === 'death'
-          ? undefined
-          : input.type === 'skill'
-            ? SKILL_ABILITIES[input.key]
-            : input.key;
-      const modifier =
-        abilityCode !== undefined && isAbilityCode(abilityCode)
-          ? (character.abilities?.[abilityCode]?.modifier ?? 0)
-          : 0;
+      if (input.type === 'death') {
+        return createCharacterRoll(
+          character,
+          '1d20',
+          { type: 'death', ref: null },
+          input.visibility ?? 'public',
+        );
+      }
+      let modifier = 0;
+      if (input.type === 'skill') {
+        modifier = character.skills.find(({ skill }) => skill.id === input.key)?.modifier ?? 0;
+      } else if (input.type === 'save') {
+        modifier =
+          character.savingThrows.find(({ ability }) => ability === input.key)?.modifier ?? 0;
+      } else if (isAbilityCode(input.key)) {
+        modifier = character.abilities?.[input.key].modifier ?? 0;
+      }
       return createCharacterRoll(
         character,
-        `1d20${modifier < 0 ? modifier : `+${modifier}`}`,
-        { type, ref },
+        `1d20${modifier === 0 ? '' : signed(modifier)}`,
+        { type: input.type, ref: input.key },
         input.visibility ?? 'public',
       );
     },
 
     async getLevelUpOptions(characterId): Promise<LevelUpOptions> {
-      const character = getActiveSheet(characterId, `/characters/${characterId}/level-up/options`);
-      if (character.level >= 20) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The character is already at the maximum level.',
-            `/characters/${characterId}/level-up/options`,
-          ),
-        );
-      }
-      const toLevel = character.level + 1;
-      return {
-        fromLevel: character.level,
-        toLevel,
-        hitPoints: { die: 'd10', average: 6 },
-        grantedFeatures: [],
-        groups: [],
-        abilityIncrease: toLevel % 4 === 0 ? { points: 2, maxPerAbility: 2, cap: 20 } : null,
-      };
+      const instance = `/characters/${characterId}/level-up/options`;
+      const character = getActiveSheet(characterId, instance);
+      return levelUpOptions(getStored(state, characterId), character, instance);
     },
 
     async levelUp(characterId, input: LevelUpInput) {
-      const character = getActiveSheet(characterId, `/characters/${characterId}/level-up`);
-      if (character.level >= 20) {
-        throw new ApiError(
-          createProblem(
-            409,
-            '/problems/conflict',
-            'Conflict',
-            'The character is already at the maximum level.',
-            `/characters/${characterId}/level-up`,
-          ),
-        );
+      const instance = `/characters/${characterId}/level-up`;
+      const character = getActiveSheet(characterId, instance);
+      const stored = getStored(state, characterId);
+      if (!isOwnedByUser(character)) {
+        throw mockApiError(403, 'Only the owner can level up this character.', instance);
+      }
+      const options = levelUpOptions(stored, character, instance);
+      const invalid = (field: string, detail: string): never => {
+        throw mockApiError(400, detail, instance, [{ field, code: 'invalid_value' }]);
+      };
+
+      const choices: Record<string, string[]> = Object.fromEntries(
+        Object.entries(stored.build.choices).map(([groupId, ids]) => [groupId, [...ids]]),
+      );
+      for (const selection of input.choices ?? []) {
+        const group = options.groups.find(({ id }) => id === selection.groupId);
+        if (group === undefined) {
+          invalid('choices', `The group ${selection.groupId} is not offered at this level.`);
+        }
+      }
+      for (const group of options.groups) {
+        const optionIds = input.choices?.find(({ groupId }) => groupId === group.id)?.optionIds;
+        const picked = optionIds ?? group.chosen;
+        const known = picked.every((optionId) => group.options.some(({ id }) => id === optionId));
+        if (!known || new Set(picked).size !== Math.min(group.choose, group.options.length)) {
+          invalid('choices', `The group ${group.id} needs ${group.choose} options.`);
+        }
+        choices[group.id] = [...picked];
+      }
+
+      const before = buildAbilityScores(stored.build);
+      const increases = input.abilityIncreases ?? {};
+      const added = Object.entries(increases);
+      const rule = options.abilityIncrease;
+      if (rule === null && added.length > 0) {
+        invalid('abilityIncreases', 'This level gives no ability score increase.');
+      }
+      if (rule !== null) {
+        const total = added.reduce((sum, [, points]) => sum + (points ?? 0), 0);
+        const overCap = added.some(([ability, points]) => {
+          const score = isAbilityCode(ability) ? (before?.[ability].score ?? 0) : 0;
+          return (points ?? 0) > rule.maxPerAbility || score + (points ?? 0) > rule.cap;
+        });
+        if (total !== rule.points || overCap) {
+          invalid('abilityIncreases', `Spend exactly ${rule.points} points within the cap.`);
+        }
       }
 
       const rolls: RollResult[] = [];
-      let hitPointGain = 6;
+      let dieValue = options.hitPoints.average;
       if (input.hitPointMethod === 'roll') {
-        const roll = createCharacterRoll(character, '1d10', { type: 'hitPoints', ref: null });
-        hitPointGain = roll.total;
+        const roll = createCharacterRoll(character, `1${options.hitPoints.die}`, {
+          type: 'hitPoints',
+          ref: null,
+        });
+        dieValue = roll.total;
         rolls.push(roll);
       }
-      character.level += 1;
-      if (character.abilities !== null && input.abilityIncreases !== undefined) {
-        const increases = input.abilityIncreases;
-        const scores = {
-          str: character.abilities.str.score + (increases.str ?? 0),
-          dex: character.abilities.dex.score + (increases.dex ?? 0),
-          con: character.abilities.con.score + (increases.con ?? 0),
-          int: character.abilities.int.score + (increases.int ?? 0),
-          wis: character.abilities.wis.score + (increases.wis ?? 0),
-          cha: character.abilities.cha.score + (increases.cha ?? 0),
-        };
-        character.abilities = abilityScores(scores);
-      }
-      character.hitPoints = {
-        ...character.hitPoints,
-        max: character.hitPoints.max + hitPointGain,
-        current: character.hitPoints.current + hitPointGain,
+
+      const base = stored.build.baseAbilities;
+      stored.build = {
+        ...stored.build,
+        level: options.toLevel,
+        choices,
+        baseAbilities:
+          base === null
+            ? null
+            : {
+                str: base.str + (increases.str ?? 0),
+                dex: base.dex + (increases.dex ?? 0),
+                con: base.con + (increases.con ?? 0),
+                int: base.int + (increases.int ?? 0),
+                wis: base.wis + (increases.wis ?? 0),
+                cha: base.cha + (increases.cha ?? 0),
+              },
       };
-      character.hitDice = {
-        ...character.hitDice!,
-        total: character.level,
-        remaining: Math.min(character.level, character.hitDice!.remaining + 1),
-      };
+      const derived = deriveSheet(stored.build);
+      const conBefore = before?.con.modifier ?? 0;
+      const conAfter = derived.abilities?.con.modifier ?? conBefore;
+      const gain = Math.max(1, dieValue + conAfter) + (conAfter - conBefore) * options.fromLevel;
+      const usedSlots = new Map(
+        (character.spellcasting?.slots ?? []).map(({ level, used }) => [level, used]),
+      );
+      Object.assign(character, {
+        level: options.toLevel,
+        abilities: derived.abilities,
+        proficiencyBonus: derived.proficiencyBonus,
+        initiative: derived.initiative,
+        passivePerception: derived.passivePerception,
+        savingThrows: derived.savingThrows,
+        skills: derived.skills,
+        features: derived.features,
+        spellcasting:
+          derived.spellcasting === null
+            ? null
+            : {
+                ...derived.spellcasting,
+                slots: derived.spellcasting.slots.map((slot) => ({
+                  ...slot,
+                  used: Math.min(slot.max, usedSlots.get(slot.level) ?? 0),
+                })),
+              },
+        hitPoints: {
+          ...character.hitPoints,
+          max: character.hitPoints.max + gain,
+          current: character.hitPoints.current + gain,
+        },
+        hitDice: {
+          ...character.hitDice,
+          total: options.toLevel,
+          remaining: Math.min(options.toLevel, character.hitDice.remaining + 1),
+        },
+      });
       updateTimestamp(character);
       return createActionResult(character, rolls);
     },

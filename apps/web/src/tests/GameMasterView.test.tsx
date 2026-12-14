@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DisplaySessionRepository } from '../models/repositories/DisplaySessionRepository';
+import { createMockDisplaySessionRepository } from '../models/repositories/mockDisplaySessionRepository';
 import { renderRoute } from './renderRoute';
 
 const campaignId = '00000000-0000-4000-8000-000000000011';
@@ -34,12 +35,12 @@ describe('GameMasterView', () => {
     );
     const windowOpen = vi.spyOn(window, 'open').mockReturnValue(popup);
     const { router } = renderRoute(`/campagnes/${campaignId}`, {
-      displaySessions: { create },
+      displaySessions: { ...createMockDisplaySessionRepository(), create },
     });
 
     const openButton = await screen.findByRole(
       'button',
-      { name: 'Ouvrir la vue joueurs' },
+      { name: "Ouvrir l'écran de table" },
       { timeout: PAGE_LOAD_TIMEOUT_MS },
     );
     await user.click(openButton);
@@ -70,18 +71,18 @@ describe('GameMasterView', () => {
     const create = vi.fn<DisplaySessionRepository['create']>();
     vi.spyOn(window, 'open').mockReturnValue(null);
     const { router } = renderRoute(`/campagnes/${campaignId}`, {
-      displaySessions: { create },
+      displaySessions: { ...createMockDisplaySessionRepository(), create },
     });
 
     const openButton = await screen.findByRole(
       'button',
-      { name: 'Ouvrir la vue joueurs' },
+      { name: "Ouvrir l'écran de table" },
       { timeout: PAGE_LOAD_TIMEOUT_MS },
     );
     await user.click(openButton);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Autorisez les fenêtres pop-up pour ouvrir la vue joueurs.',
+      "Autorisez les fenêtres pop-up pour ouvrir l'écran de table.",
     );
     expect(create).not.toHaveBeenCalled();
     router.dispose();
@@ -95,18 +96,18 @@ describe('GameMasterView', () => {
       .mockRejectedValue(new Error('secret'));
     vi.spyOn(window, 'open').mockReturnValue(popup);
     const { router } = renderRoute(`/campagnes/${campaignId}`, {
-      displaySessions: { create },
+      displaySessions: { ...createMockDisplaySessionRepository(), create },
     });
 
     const openButton = await screen.findByRole(
       'button',
-      { name: 'Ouvrir la vue joueurs' },
+      { name: "Ouvrir l'écran de table" },
       { timeout: PAGE_LOAD_TIMEOUT_MS },
     );
     await user.click(openButton);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Impossible d’ouvrir la vue joueurs. Veuillez réessayer.',
+      "Impossible d'ouvrir l'écran de table. Veuillez réessayer.",
     );
     expect(screen.queryByText('secret')).not.toBeInTheDocument();
     expect(popup.close).toHaveBeenCalledOnce();

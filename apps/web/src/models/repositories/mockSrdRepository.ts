@@ -1,11 +1,10 @@
 import type {
-  Background,
   CharacterClass,
   ClassSummary,
-  Condition,
   Item,
   ItemSummary,
-  Problem,
+  Monster,
+  MonsterSummary,
   RuleRef,
   RuleRefPage,
   SrdAttribution,
@@ -14,103 +13,31 @@ import type {
   Spell,
   SpellSummary,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import { clone, mockApiError, paginate } from './mockApi';
+import { MOCK_MONSTERS } from './mockMonsters';
+import {
+  MOCK_BACKGROUNDS,
+  MOCK_CLASSES,
+  MOCK_CONDITIONS,
+  MOCK_ITEMS,
+  MOCK_SPECIES,
+  MOCK_SPELLS,
+} from './mockRulesData';
 import type { SrdRepository } from './SrdRepository';
 
-const SPECIES: Species[] = [
-  {
-    id: 'mock-human',
-    name: 'Voyageur',
-    family: 'mock-human',
-    size: 'medium',
-    speedMeters: 9,
-    abilityBonuses: [],
-    traits: [],
-    languages: [],
-    choiceGroups: [],
-  },
-];
+const SPECIES = MOCK_SPECIES;
+const CLASSES = MOCK_CLASSES;
+const BACKGROUNDS = MOCK_BACKGROUNDS;
+const SPELLS = MOCK_SPELLS;
+const ITEMS = MOCK_ITEMS;
+const CONDITIONS = MOCK_CONDITIONS;
 
-const CLASSES: CharacterClass[] = [
-  {
-    id: 'mock-guardian',
-    name: 'Gardien',
-    hitDie: 'd10',
-    primaryAbilities: ['str', 'con'],
-    savingThrows: ['str', 'con'],
-    proficiencies: { armor: [], weapons: [], tools: [] },
-    choiceGroups: [],
-    spellcasting: null,
-    levels: [],
-    subclasses: [],
-  },
-];
-
-const BACKGROUNDS: Background[] = [
-  {
-    id: 'mock-traveler',
-    name: 'Voyageur',
-    proficiencies: [],
-    choiceGroups: [],
-    equipment: [],
-    feature: {
-      id: 'mock-feature',
-      name: 'Sur la route',
-      description: ['Contenu fictif réservé aux tests et aux aperçus locaux.'],
-      actions: [],
-      passive: [],
-      automation: 'manual',
-    },
-    description: ['Historique fictif pour les données simulées.'],
-  },
-];
-
-const SPELLS: Spell[] = [
-  {
-    id: 'mock-lumen',
-    name: 'Lueur',
-    level: 0,
-    school: 'evocation',
-    components: { verbal: false, somatic: true, material: null },
-    ritual: false,
-    classes: [{ id: 'mock-guardian', name: 'Gardien' }],
-    actions: [],
-    automation: 'manual',
-    description: ['Sort fictif pour les données simulées.'],
-  },
-];
-
-const ITEMS: Item[] = [
-  {
-    category: 'gear',
-    id: 'mock-compass',
-    name: 'Boussole de cuivre',
-    description: ['Objet fictif pour les données simulées.'],
-  },
-  {
-    category: 'magicItem',
-    id: 'mock-wayfinder-charm',
-    name: 'Charme du chemin',
-    description: ['Objet magique fictif pour les données simulées.'],
-    rarity: 'common',
-    requiresAttunement: false,
-    baseItem: null,
-    charges: null,
-    passive: [],
-    actions: [],
-    automation: 'manual',
-  },
-];
-
-const CONDITIONS: Condition[] = [
-  {
-    id: 'mock-dazed',
-    name: 'Étourdi',
-    description: ['État fictif pour les données simulées.'],
-    passive: [],
-    automation: 'manual',
-  },
-];
+const ARMOR_CATEGORIES: Readonly<Record<string, ClassSummary['armorCategories'][number]>> = {
+  'light-armor': 'light',
+  'medium-armor': 'medium',
+  'heavy-armor': 'heavy',
+  shields: 'shield',
+};
 
 const ATTRIBUTION: SrdAttribution = {
   text: 'Les données de règles de cet exemple sont fictives et servent uniquement aux mocks.',
@@ -130,64 +57,14 @@ const ATTRIBUTION: SrdAttribution = {
   },
 };
 
-function clone<T>(value: T): T {
-  return structuredClone(value);
-}
-
-function createProblem(
-  status: number,
-  type: string,
-  title: string,
-  detail: string,
-  instance: string,
-): Problem {
-  return { type, title, status, detail, instance };
-}
-
-function paginate<T>(
-  values: T[],
-  params: { cursor?: string; limit?: number } | undefined,
-  instance: string,
-): { items: T[]; nextCursor: string | null } {
-  const start = params?.cursor === undefined ? 0 : Number(params.cursor);
-  const limit = params?.limit ?? 20;
-  if (
-    !Number.isInteger(start) ||
-    start < 0 ||
-    !Number.isInteger(limit) ||
-    limit < 1 ||
-    limit > 100
-  ) {
-    throw new ApiError(
-      createProblem(
-        400,
-        '/problems/validation-error',
-        'Bad Request',
-        'The cursor or limit is invalid.',
-        instance,
-      ),
-    );
-  }
-  const items = values.slice(start, start + limit);
-  const nextOffset = start + items.length;
-  return {
-    items: clone(items),
-    nextCursor: nextOffset < values.length ? String(nextOffset) : null,
-  };
-}
-
-function getById<T extends { id: string }>(values: T[], ruleId: string, resource: string): T {
+function getById<T extends { id: string }>(
+  values: readonly T[],
+  ruleId: string,
+  resource: string,
+): T {
   const value = values.find((item) => item.id === ruleId);
   if (value === undefined) {
-    throw new ApiError(
-      createProblem(
-        404,
-        '/problems/not-found',
-        'Not Found',
-        'The requested SRD entry was not found.',
-        `/srd/${resource}/${ruleId}`,
-      ),
-    );
+    throw mockApiError(404, 'The requested SRD entry was not found.', `/srd/${resource}/${ruleId}`);
   }
   return clone(value);
 }
@@ -209,7 +86,10 @@ function toClassSummary(characterClass: CharacterClass): ClassSummary {
     name: characterClass.name,
     hitDie: characterClass.hitDie,
     primaryAbilities: clone(characterClass.primaryAbilities),
-    armorCategories: [],
+    armorCategories: characterClass.proficiencies.armor.flatMap(({ id }) => {
+      const category = ARMOR_CATEGORIES[id];
+      return category === undefined ? [] : [category];
+    }),
   };
 }
 
@@ -232,6 +112,25 @@ function toItemSummary(item: Item): ItemSummary {
     category: item.category,
     rarity: item.category === 'magicItem' ? item.rarity : null,
   };
+}
+
+function toMonsterSummary(monster: Monster): MonsterSummary {
+  return {
+    id: monster.id,
+    name: monster.name,
+    size: monster.size,
+    type: monster.type,
+    challengeRating: monster.challengeRating,
+    xp: monster.xp,
+    armorClass: monster.armorClass,
+    hitPointsAverage: monster.hitPointsAverage,
+  };
+}
+
+function compareMonsters(sort: 'name' | 'cr' | undefined) {
+  return (left: MonsterSummary, right: MonsterSummary) =>
+    (sort === 'cr' ? left.challengeRating - right.challengeRating : 0) ||
+    left.name.localeCompare(right.name, 'fr');
 }
 
 function toRuleRef(entry: { id: string; name: string }): RuleRef {
@@ -316,6 +215,26 @@ export function createMockSrdRepository(): SrdRepository {
 
     async getCondition(ruleId) {
       return getById(CONDITIONS, ruleId, 'conditions');
+    },
+
+    async listMonsters(params) {
+      const query = params?.q?.toLocaleLowerCase('fr');
+      const filtered = MOCK_MONSTERS.map(toMonsterSummary)
+        .filter(
+          (monster) =>
+            (query === undefined || monster.name.toLocaleLowerCase('fr').includes(query)) &&
+            (params?.type === undefined || monster.type === params.type) &&
+            (params?.size === undefined || monster.size === params.size) &&
+            (params?.crMin === undefined || monster.challengeRating >= params.crMin) &&
+            (params?.crMax === undefined || monster.challengeRating <= params.crMax),
+        )
+        .sort(compareMonsters(params?.sort));
+      const { items, nextCursor } = paginate(filtered, params, '/srd/monsters');
+      return { items, nextCursor };
+    },
+
+    async getMonster(ruleId) {
+      return getById(MOCK_MONSTERS, ruleId, 'monsters');
     },
 
     async getAttribution() {

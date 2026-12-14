@@ -1,9 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router';
 import { useRepositories } from '../app/repositoriesContext';
+import { useRouteStatus } from '../app/routeStatusHooks';
 import type { CampaignRole, CampaignSummary } from '../models/api/schema';
+import { noticeFrom } from './navigationNotice';
 
-const campaignListQueryKey = ['campaigns'] as const;
+export const campaignListQueryKey = ['campaigns'] as const;
 const LOAD_ERROR_MESSAGE = 'Impossible de charger les campagnes. Veuillez réessayer.';
 export const LOAD_MORE_ERROR_MESSAGE = 'Impossible de charger la suite. Veuillez réessayer.';
 
@@ -26,6 +29,8 @@ export interface CampaignListScreenState {
 export function useCampaignList(): CampaignListScreenState {
   const { campaigns: campaignRepository } = useRepositories();
   const queryClient = useQueryClient();
+  const location = useLocation();
+  useRouteStatus(noticeFrom(location.state));
   const [roleFilter, setRoleFilter] = useState<CampaignRoleFilter>('all');
   const [isRefreshRequested, setIsRefreshRequested] = useState(false);
   const query = useInfiniteQuery({

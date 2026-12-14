@@ -1,37 +1,23 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import type { PropsWithChildren } from 'react';
+import { act, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { RepositoriesProvider } from '../app/RepositoriesProvider';
 import { LOAD_MORE_ERROR_MESSAGE, useCampaignList } from '../viewModels/useCampaignList';
 import type { CampaignSummaryPage } from '../models/api/schema';
-import { campaignPage, campaignSummary, createRepositoriesWithList } from './campaignListFixtures';
-import type { Repositories } from '../models/repositories/Repositories';
+import { campaignPage, campaignSummary, createCampaignsWithList } from './campaignListFixtures';
+import { renderViewModel } from './renderViewModel';
+import type { CampaignRepository } from '../models/repositories/CampaignRepository';
 
-function createWrapper(repositories: Repositories) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+function renderCampaignList(list: CampaignRepository['list']) {
+  return renderViewModel(() => useCampaignList(), {
+    repositories: { campaigns: createCampaignsWithList(list) },
   });
-  function Wrapper({ children }: PropsWithChildren) {
-    return (
-      <QueryClientProvider client={client}>
-        <RepositoriesProvider repositories={repositories}>{children}</RepositoriesProvider>
-      </QueryClientProvider>
-    );
-  }
-  return {
-    client,
-    Wrapper,
-  };
 }
 
 describe('useCampaignList', () => {
   it('exposes loading state while the repository is pending', () => {
-    const list = vi.fn<Repositories['campaigns']['list']>(
+    const list = vi.fn<CampaignRepository['list']>(
       () => new Promise<CampaignSummaryPage>(() => {}),
     );
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const { result } = renderCampaignList(list);
 
     expect(result.current.isLoading).toBe(true);
     expect(result.current.campaigns).toEqual([]);
@@ -39,11 +25,8 @@ describe('useCampaignList', () => {
   });
 
   it('exposes campaigns after a successful repository request', async () => {
-    const list = vi.fn<Repositories['campaigns']['list']>().mockResolvedValue(campaignPage);
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), {
-      wrapper: Wrapper,
-    });
+    const list = vi.fn<CampaignRepository['list']>().mockResolvedValue(campaignPage);
+    const { result } = renderCampaignList(list);
 
     await waitFor(() => expect(result.current.campaigns).toEqual(campaignPage.items));
     expect(result.current.isLoading).toBe(false);
@@ -54,7 +37,7 @@ describe('useCampaignList', () => {
   it('does not present background refetching as a requested retry', async () => {
     let resolveRefetch: ((page: typeof campaignPage) => void) | undefined;
     const list = vi
-      .fn<Repositories['campaigns']['list']>()
+      .fn<CampaignRepository['list']>()
       .mockResolvedValueOnce(campaignPage)
       .mockImplementationOnce(
         () =>
@@ -62,14 +45,13 @@ describe('useCampaignList', () => {
             resolveRefetch = resolve;
           }),
       );
-    const { client, Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const { result, queryClient } = renderCampaignList(list);
 
     await waitFor(() => expect(result.current.campaigns).toEqual(campaignPage.items));
 
     let refetchPromise: Promise<void> | undefined;
     act(() => {
-      refetchPromise = client.refetchQueries({ queryKey: ['campaigns'] });
+      refetchPromise = queryClient.refetchQueries({ queryKey: ['campaigns'] });
     });
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
     expect(result.current.isRefreshing).toBe(false);
@@ -84,7 +66,7 @@ describe('useCampaignList', () => {
   it('exposes a screen-safe error and a refresh command on failure', async () => {
     let resolveRefresh: ((page: typeof campaignPage) => void) | undefined;
     const list = vi
-      .fn<Repositories['campaigns']['list']>()
+      .fn<CampaignRepository['list']>()
       .mockRejectedValueOnce(new Error('Internal detail'))
       .mockImplementationOnce(
         () =>
@@ -92,8 +74,7 @@ describe('useCampaignList', () => {
             resolveRefresh = resolve;
           }),
       );
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const { result } = renderCampaignList(list);
 
     await waitFor(() =>
       expect(result.current.error).toBe('Impossible de charger les campagnes. Veuillez réessayer.'),
@@ -115,9 +96,8 @@ describe('useCampaignList', () => {
   });
 
   it('asks the repository for one role when a filter is chosen, and for every role again', async () => {
-    const list = vi.fn<Repositories['campaigns']['list']>().mockResolvedValue(campaignPage);
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const list = vi.fn<CampaignRepository['list']>().mockResolvedValue(campaignPage);
+    const { result } = renderCampaignList(list);
 
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.roleFilter).toBe('all');
@@ -134,11 +114,10 @@ describe('useCampaignList', () => {
   it('loads the next page with its cursor and adds it after the first one', async () => {
     const secondCampaign = { ...campaignSummary, id: '00000000-0000-4000-8000-000000000012' };
     const list = vi
-      .fn<Repositories['campaigns']['list']>()
+      .fn<CampaignRepository['list']>()
       .mockResolvedValueOnce({ items: [campaignSummary], nextCursor: '1' })
       .mockResolvedValueOnce({ items: [secondCampaign], nextCursor: null });
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const { result } = renderCampaignList(list);
 
     await waitFor(() => expect(result.current.hasMore).toBe(true));
 
@@ -154,10 +133,9 @@ describe('useCampaignList', () => {
 
   it('keeps the role filter when it loads the next page', async () => {
     const list = vi
-      .fn<Repositories['campaigns']['list']>()
+      .fn<CampaignRepository['list']>()
       .mockResolvedValue({ items: [campaignSummary], nextCursor: '1' });
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const { result } = renderCampaignList(list);
 
     act(() => result.current.setRoleFilter('gm'));
     await waitFor(() => expect(result.current.hasMore).toBe(true));
@@ -168,11 +146,10 @@ describe('useCampaignList', () => {
 
   it('keeps the first page and reports a separate error when the next page fails', async () => {
     const list = vi
-      .fn<Repositories['campaigns']['list']>()
+      .fn<CampaignRepository['list']>()
       .mockResolvedValueOnce({ items: [campaignSummary], nextCursor: '1' })
       .mockRejectedValueOnce(new Error('Internal detail'));
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const { result } = renderCampaignList(list);
 
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     act(() => result.current.loadMore());
@@ -185,11 +162,10 @@ describe('useCampaignList', () => {
 
   it('ignores a second "load more" while the next page is loading', async () => {
     const list = vi
-      .fn<Repositories['campaigns']['list']>()
+      .fn<CampaignRepository['list']>()
       .mockResolvedValueOnce({ items: [campaignSummary], nextCursor: '1' })
       .mockImplementationOnce(() => new Promise(() => {}));
-    const { Wrapper } = createWrapper(createRepositoriesWithList(list));
-    const { result } = renderHook(() => useCampaignList(), { wrapper: Wrapper });
+    const { result } = renderCampaignList(list);
 
     await waitFor(() => expect(result.current.hasMore).toBe(true));
     act(() => result.current.loadMore());

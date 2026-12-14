@@ -2,6 +2,8 @@ import type { RollResult } from '../api/schema';
 import { PLAYER_DISPLAY_ROLL_LIMIT, type PlayerRollRepository } from './PlayerRollRepository';
 import { createMockRollResult } from './mockDice';
 import { MOCK_DEMO_CHARACTER, MOCK_DEMO_IDS } from './mockDemoData';
+import { clone, mockApiError } from './mockApi';
+import type { MockTableState } from './mockTableState';
 
 const DEMO_PUBLIC_ROLLS: RollResult[] = [
   {
@@ -56,10 +58,25 @@ const DEMO_PUBLIC_ROLLS: RollResult[] = [
   },
 ];
 
-export function createMockPlayerRollRepository(): PlayerRollRepository {
+export function createMockPlayerRollRepository(state?: MockTableState): PlayerRollRepository {
   return {
     async listLatestPublicRolls(campaignId) {
-      return structuredClone(
+      if (state !== undefined) {
+        const table = state.tables.get(campaignId);
+        if (table === undefined) {
+          throw mockApiError(
+            404,
+            'The requested campaign was not found.',
+            `/campaigns/${campaignId}/rolls`,
+          );
+        }
+        return clone(
+          table.rolls
+            .filter(({ visibility }) => visibility === 'public')
+            .slice(0, PLAYER_DISPLAY_ROLL_LIMIT),
+        );
+      }
+      return clone(
         DEMO_PUBLIC_ROLLS.filter(
           (roll) => roll.campaignId === campaignId && roll.visibility === 'public',
         ).slice(0, PLAYER_DISPLAY_ROLL_LIMIT),

@@ -5,6 +5,8 @@ import type {
   Condition,
   Item,
   ItemSummaryPage,
+  Monster,
+  MonsterSummaryPage,
   ParameterSrdId,
   RuleRefPage,
   Species,
@@ -32,5 +34,7 @@ export interface SrdRepository {
   getItem(ruleId: ParameterSrdId): Promise<Item>;
   listConditions(params?: QueryParams<'listConditions'>): Promise<RuleRefPage>;
   getCondition(ruleId: ParameterSrdId): Promise<Condition>;
+  listMonsters(params?: QueryParams<'listMonsters'>): Promise<MonsterSummaryPage>;
+  getMonster(ruleId: ParameterSrdId): Promise<Monster>;
   getAttribution(): Promise<SrdAttribution>;
 }

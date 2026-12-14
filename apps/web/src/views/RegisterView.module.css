@@ -1,20 +1,4 @@
-.title {
-  margin: 0;
-}
-
-.alert {
-  margin: var(--space-4) 0 0;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--state-danger);
-  border-left-width: var(--space-1);
-  border-radius: var(--radius-medium);
-  color: var(--text-primary);
-  background: var(--bg-surface);
-}
-
 .form {
-  display: grid;
-  gap: var(--space-4);
   margin-top: var(--space-5);
 }
 
@@ -89,10 +73,6 @@
   width: 1em;
   height: 1em;
   margin-top: 0.25em;
-}
-
-.submit {
-  margin-top: var(--space-2);
 }
 
 .signin {

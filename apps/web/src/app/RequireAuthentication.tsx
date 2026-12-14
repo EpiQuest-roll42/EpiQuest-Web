@@ -8,7 +8,7 @@ interface RequireAuthenticationProps {
 }
 
 export function RequireAuthentication({ children }: RequireAuthenticationProps) {
-  const { isAuthenticated, isLoading, error } = useSession();
+  const { isAuthenticated, isLoading, error, signOutReason } = useSession();
   const location = useLocation();
   useRouteStatus(isLoading ? 'Vérification de la session…' : '');
 
@@ -20,7 +20,8 @@ export function RequireAuthentication({ children }: RequireAuthenticationProps) 
   }
   if (!isAuthenticated) {
     const returnTo = `${location.pathname}${location.search}${location.hash}`;
-    return <Navigate to="/connexion" state={{ returnTo }} replace />;
+    const state = signOutReason === null ? { returnTo } : { signedOut: signOutReason };
+    return <Navigate to="/connexion" state={state} replace />;
   }
 
   return children === undefined ? <Outlet /> : children;

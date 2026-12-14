@@ -14,9 +14,11 @@ body {
 }
 
 h1,
-h2 {
+h2,
+h3 {
   font-family: var(--font-heading);
   line-height: 1.25;
+  text-wrap: balance;
 }
 
 h1 {
@@ -29,8 +31,29 @@ h2 {
   font-weight: var(--font-weight-h2);
 }
 
+h3 {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-h3);
+}
+
 a {
   color: var(--accent-default);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+::selection {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--brand-flame) 35%, transparent);
+}
+
+img,
+svg {
+  max-width: 100%;
 }
 
 .visually-hidden {

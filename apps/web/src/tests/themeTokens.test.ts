@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MAP_PALETTE } from '../views/scene/mapPalette';
 
 type Declarations = Record<string, string>;
 type PaletteName = 'clair' | 'table';
@@ -32,6 +33,8 @@ const css = stripComments(tokensCss);
 function sourcePath(relativePath: string): string {
   return fileURLToPath(new URL(relativePath, import.meta.url).href);
 }
+
+const DICE_OVERLAY_CSS = 'components/dice/DiceOverlay.module.css';
 
 const styleSheets = readdirSync(sourcePath('../'), { recursive: true })
   .map((path) => path.replaceAll('\\', '/'))
@@ -421,10 +424,10 @@ describe('charter scales', () => {
 });
 
 describe('charter components', () => {
-  it('draws controls 48 px high, above the 44 px minimum target of the charter', () => {
+  it('draws controls 44 px high, the minimum target of the charter', () => {
     const scales = readBlock(css, ':root', 1);
 
-    expect(value(scales, 'control-height')).toBe('3rem');
+    expect(value(scales, 'control-height')).toBe('2.75rem');
     expect(parseFloat(value(scales, 'control-height'))).toBeGreaterThanOrEqual(
       parseFloat(value(scales, 'target-min-size')),
     );
@@ -498,28 +501,19 @@ describe('charter components', () => {
     });
   });
 
-  it('distinguishes visible, explored and hidden map cells with charter colors and patterns', () => {
-    expect(readCssDeclarations(componentsCss, '.player-map__cell--visible')).toMatchObject({
-      background: 'var(--bg-surface)',
+  it('draws the map from charter colors only, each one defined by the theme', () => {
+    expect(MAP_PALETTE).toMatchObject({
+      cellVisible: '--bg-surface',
+      cellExplored: '--bg-raised',
+      cellHidden: '--bg-fog',
+      wall: '--text-primary',
+      door: '--accent-default',
+      ally: '--team-ally',
+      enemy: '--team-enemy',
     });
-    expect(readCssDeclarations(componentsCss, '.player-map__cell--explored')).toMatchObject({
-      'background-color': 'var(--bg-raised)',
-    });
-    expect(
-      readCssDeclarations(componentsCss, '.player-map__cell--explored')['background-image'],
-    ).toContain('repeating-linear-gradient');
-    expect(readCssDeclarations(componentsCss, '.player-map__cell--hidden')).toMatchObject({
-      'background-color': 'var(--bg-fog)',
-    });
-    expect(
-      readCssDeclarations(componentsCss, '.player-map__cell--hidden')['background-image'],
-    ).toContain('repeating-linear-gradient');
-    expect(readCssDeclarations(componentsCss, '.player-map__wall')).toMatchObject({
-      stroke: 'var(--text-primary)',
-    });
-    expect(readCssDeclarations(componentsCss, '.player-map__door')).toMatchObject({
-      stroke: 'var(--accent-default)',
-    });
+    for (const variable of Object.values(MAP_PALETTE)) {
+      expect(css).toContain(`${variable}:`);
+    }
   });
 });
 
@@ -559,18 +553,31 @@ describe('focus', () => {
 
   it('has no sticky or fixed element that could hide the focused one (WCAG 2.4.11)', () => {
     for (const { path, source } of styleSheets) {
-      expect(source, path).not.toMatch(/position\s*:\s*(sticky|fixed)/);
+      if (path !== DICE_OVERLAY_CSS) {
+        expect(source, path).not.toMatch(/position\s*:\s*(sticky|fixed)/);
+      }
     }
+  });
+
+  it('fixes only the dice overlay, which lets every click through', () => {
+    const overlay = readCssDeclarations(
+      stripComments(readSource(`../${DICE_OVERLAY_CSS}`)),
+      '.overlay',
+    );
+
+    expect(overlay).toMatchObject({ position: 'fixed', 'pointer-events': 'none' });
+  });
+});
+
+describe('dialogs', () => {
+  it('keeps a modal dialog centred even inside a container that resets the margins of its children', () => {
+    expect(readCssDeclarations(stripComments(componentsCss), '.dialog:modal')).toEqual({
+      margin: 'auto !important',
+    });
   });
 });
 
 describe('reduced motion', () => {
-  it('turns the palette icon with the animation duration, which is 0 on prefers-reduced-motion', () => {
-    expect(readCssDeclarations(componentsCss, '.theme-toggle .button__icon')).toMatchObject({
-      animation: 'theme-toggle-turn var(--duration-animation) ease-out',
-    });
-  });
-
   it('animates by default and sets the animation duration to 0 on prefers-reduced-motion', () => {
     const scales = readBlock(css, ':root', 1);
     const reduced = readMediaBlock(css, '(prefers-reduced-motion: reduce)', ':root');

@@ -79,8 +79,10 @@ Une ADR se lit en cinq minutes : lisez **Contexte** et **Décision**, les **Opti
 | Ce que `4d6kh3` ou `1d20!` veut dire                                             | [Notation des dés](technique/notation-des-des.md)                                                                 |
 | Un bouton, un champ, un pion                                                     | [Composants](technique/composants.md) et `apps/web/src/components/`                                               |
 | Comment vérifier l'accessibilité d'un écran                                      | [Accessibilité](accessibilite/README.md) : tests automatiques et protocole manuel                                 |
+| Comment tester l'application à la main                                           | [Tester les fonctionnalités](tester-les-fonctionnalites.md) : comptes de démo et vérifications écran par écran    |
 | Une couleur, une taille de police, un espacement                                 | [Thème](technique/theme.md) et `apps/web/src/theme/tokens.css`                                                    |
 | Où mettre un nouvel écran                                                        | [Architecture du web](technique/architecture-web.md#ajouter-un-écran)                                             |
+| Un écran pas encore maquetté                                                     | [Écrans à ajouter aux maquettes](maquettes/ecrans-a-ajouter.md)                                                   |
 | Pourquoi on a choisi tel outil                                                   | [Journal des ADR](ADR/README.md)                                                                                  |
 | Quelle tâche prendre                                                             | Le [Project GitHub](https://github.com/orgs/EpiQuest-roll42/projects), étiquette `good first issue`               |
 | Ce qui a changé récemment                                                        | [`CHANGELOG.md`](../CHANGELOG.md), section « Non publié »                                                         |
@@ -136,7 +138,7 @@ Pour le diagramme global, les relations, les contraintes transverses et le dicti
 | Mot                           | Sens                                                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | **MJ**                        | Maître du jeu : la personne qui prépare et mène la partie.                                                                    |
-| **Vue joueurs**               | L'écran partagé (télévision) qui montre la carte telle que les personnages la voient.                                         |
+| **Vue joueurs**               | L'écran partagé (télévision) qui montre la carte telle que les personnages la voient. Dans l'interface : « Écran de table ».  |
 | **Projection par spectateur** | Le serveur prépare, pour chaque destinataire, une version des données qui ne contient que ce qu'il a le droit de voir.        |
 | **SRD 5.1**                   | _System Reference Document_ : la partie des règles 5e publiée sous licence libre CC BY 4.0. Notre seule source de contenu.    |
 | **Moteur de règles**          | `packages/rules-engine` : le code TypeScript pur qui lance les dés et interprète les règles décrites en données.              |

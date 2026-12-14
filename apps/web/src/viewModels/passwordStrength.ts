@@ -1,5 +1,9 @@
+import { characterCount, type LengthLimits } from './fieldChecks';
+
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
+export const PASSWORD_LENGTH: LengthLimits = { min: PASSWORD_MIN_LENGTH, max: PASSWORD_MAX_LENGTH };
+export const PASSWORD_HELP = `${PASSWORD_MIN_LENGTH} à ${PASSWORD_MAX_LENGTH} caractères.`;
 
 export type PasswordStrengthLevel = 0 | 1 | 2 | 3 | 4;
 
@@ -20,10 +24,6 @@ const LEVEL_LABELS: Record<Exclude<PasswordStrengthLevel, 0>, string> = {
   3: 'Robuste',
   4: 'Très robuste',
 };
-
-export function characterCount(value: string): number {
-  return [...value].length;
-}
 
 export function passwordStrength(password: string): PasswordStrength {
   const requirements: PasswordRequirement[] = [

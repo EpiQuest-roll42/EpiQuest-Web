@@ -1,13 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigation, useNavigationType } from 'react-router';
+import { DiceAnimationProvider } from '../DiceAnimationProvider';
 import { RouteStatusProvider } from '../RouteStatusProvider';
 import { useRouteStatus } from '../routeStatusHooks';
+import { useInAppLinks } from '../useInAppLinks';
 import { DocumentTitleManager } from './AppLayout';
+import { DiceThrowLayer } from './DiceThrowLayer';
 
 export function RouteTitleLayout() {
   return (
     <RouteStatusProvider>
-      <RouteTitleLayoutContent />
+      <DiceAnimationProvider>
+        <RouteTitleLayoutContent />
+        <DiceThrowLayer />
+      </DiceAnimationProvider>
     </RouteStatusProvider>
   );
 }
@@ -21,6 +27,7 @@ function RouteTitleLayoutContent() {
   const focusObserver = useRef<MutationObserver | null>(null);
   const cancelPendingFocus = useRef<(() => void) | null>(null);
   useRouteStatus(navigation.state === 'idle' ? '' : 'Chargement de la page…');
+  useInAppLinks();
 
   useEffect(() => {
     if (previousLocationKey.current === null) {

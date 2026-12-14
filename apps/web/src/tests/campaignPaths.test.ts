@@ -6,7 +6,6 @@ import {
   campaignSessionPath,
   characterSheetPath,
   leaveCampaignPath,
-  transferGameMasterPath,
 } from '../viewModels/campaignPaths';
 
 const campaignId = '00000000-0000-4000-8000-000000000011';
@@ -18,7 +17,6 @@ describe('campaignPaths', () => {
     expect(campaignPreparationPath(campaignId)).toBe(`/campagnes/${campaignId}/preparation`);
     expect(campaignSessionPath(campaignId)).toBe(`/campagnes/${campaignId}/partie`);
     expect(leaveCampaignPath(campaignId)).toBe(`/campagnes/${campaignId}/quitter`);
-    expect(transferGameMasterPath(campaignId)).toBe(`/campagnes/${campaignId}/transferer`);
     expect(characterSheetPath('00000000-0000-4000-8000-000000000021')).toBe(
       '/personnages/00000000-0000-4000-8000-000000000021',
     );

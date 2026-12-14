@@ -9,7 +9,8 @@ import type {
   RollVisibility,
   UserPublic,
 } from '../api/schema';
-import { ApiError } from './ApiError';
+import type { ApiError } from './ApiError';
+import { mockApiError } from './mockApi';
 import { MOCK_USER } from './mockUserState';
 
 const MOCK_ROLLER: UserPublic = {
@@ -28,6 +29,26 @@ interface MockRollOptions {
   seed?: number;
 }
 
+export type MockDiceMode = 'sequence' | 'random';
+
+let mockDiceMode: MockDiceMode = 'sequence';
+
+export function setMockDiceMode(mode: MockDiceMode): void {
+  mockDiceMode = mode;
+}
+
+function randomInt(min: number, max: number): number {
+  const range = max - min + 1;
+  const limit = Math.floor(0x1_0000_0000 / range) * range;
+  const buffer = new Uint32Array(1);
+  let value: number;
+  do {
+    crypto.getRandomValues(buffer);
+    value = buffer[0] ?? 0;
+  } while (value >= limit);
+  return min + (value % range);
+}
+
 function createRollError(
   detail: string,
   code: string,
@@ -35,22 +56,15 @@ function createRollError(
   position?: number,
   length?: number,
 ): ApiError {
-  return new ApiError({
-    type: '/problems/validation-error',
-    title: 'Bad Request',
-    status: 400,
-    detail,
-    instance: '/dice/roll',
-    errors: [
-      {
-        field: 'expression',
-        code,
-        ...(params === undefined ? {} : { params }),
-        ...(position === undefined ? {} : { position }),
-        ...(length === undefined ? {} : { length }),
-      },
-    ],
-  });
+  return mockApiError(400, detail, '/dice/roll', [
+    {
+      field: 'expression',
+      code,
+      ...(params === undefined ? {} : { params }),
+      ...(position === undefined ? {} : { position }),
+      ...(length === undefined ? {} : { length }),
+    },
+  ]);
 }
 
 export function createMockRollResult(
@@ -75,6 +89,9 @@ export function createMockRollResult(
       parsed.value,
       {
         nextInt(min, max) {
+          if (mockDiceMode === 'random') {
+            return randomInt(min, max);
+          }
           const value = min + ((sequence * 7 + 3) % (max - min + 1));
           sequence += 1;
           return value;

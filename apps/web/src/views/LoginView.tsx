@@ -1,7 +1,12 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useLogin } from '../viewModels/useLogin';
 import { Button } from '../components/Button';
+import { Form } from '../components/Form';
+import { FormAlert } from '../components/FormAlert';
 import { TextField } from '../components/TextField';
+import { useRequestedFocus } from '../components/useRequestedFocus';
+import authForm from './AuthForm.module.css';
+import { EmailField } from './fields';
 import styles from './LoginView.module.css';
 
 export function LoginView() {
@@ -21,47 +26,20 @@ export function LoginView() {
   const passwordRef = useRef<HTMLInputElement>(null);
   const formErrorRef = useRef<HTMLParagraphElement>(null);
 
-  useEffect(() => {
-    if (focusRequest === null) {
-      return;
-    }
-    const targets = { email: emailRef, password: passwordRef, form: formErrorRef };
-    targets[focusRequest.target].current?.focus();
-  }, [focusRequest]);
+  useRequestedFocus(focusRequest, { email: emailRef, password: passwordRef, form: formErrorRef });
 
   return (
     <>
-      <h1 className={styles.title} tabIndex={-1}>
+      <h1 className={authForm.title} tabIndex={-1}>
         Connexion
       </h1>
 
       <p className={styles.subtitle}>Content de te revoir, aventurier.</p>
 
-      {formError !== null && (
-        <p ref={formErrorRef} className={styles.alert} role="alert" tabIndex={-1}>
-          {formError}
-        </p>
-      )}
+      <FormAlert ref={formErrorRef} className={authForm.alert} message={formError} />
 
-      <form
-        className={styles.form}
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
-      >
-        <TextField
-          ref={emailRef}
-          label="Adresse e-mail"
-          type="email"
-          name="email"
-          required
-          value={email}
-          onChange={setEmail}
-          autoComplete="email"
-          error={emailError}
-        />
+      <Form className={`${authForm.form} ${styles.form}`} onSubmit={submit}>
+        <EmailField ref={emailRef} value={email} onChange={setEmail} error={emailError} />
 
         <TextField
           ref={passwordRef}
@@ -75,10 +53,10 @@ export function LoginView() {
           error={passwordError}
         />
 
-        <Button type="submit" className={styles.submit} isLoading={isSubmitting}>
+        <Button type="submit" className={authForm.submit} isLoading={isSubmitting}>
           Se connecter
         </Button>
-      </form>
+      </Form>
 
       <div className={styles.signup}>
         <p className={styles.divider}>Pas encore de compte ?</p>

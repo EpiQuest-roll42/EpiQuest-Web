@@ -32,8 +32,8 @@ export function describeFieldError({ field, code, params }: FieldErrorDescriptio
     }
     case 'already_taken':
       return ALREADY_TAKEN_BY_FIELD[field] ?? 'Cette valeur est déjà utilisée.';
-    case 'password_required':
-      return 'Saisissez votre mot de passe actuel.';
+    case 'invalid_credentials':
+      return 'Mot de passe incorrect.';
     default:
       return GENERIC_MESSAGE;
   }

@@ -71,7 +71,10 @@
 
 .footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-3);
   padding: 0 var(--space-4) var(--space-4);
 }
 
@@ -105,4 +108,8 @@
     grid-row: 2;
     padding: 0 var(--space-5) var(--space-5);
   }
+}
+
+.footerLink {
+  font-size: var(--font-size-label);
 }

@@ -3,7 +3,12 @@ import { ApiError } from '../models/repositories/ApiError';
 import { createMockAuthRepository } from '../models/repositories/mockAuthRepository';
 import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import { createMockUserRepository } from '../models/repositories/mockUserRepository';
-import { createMockUserState, MOCK_USER_PASSWORD } from '../models/repositories/mockUserState';
+import {
+  createMockUserState,
+  MOCK_OTHER_USER,
+  MOCK_USER,
+  MOCK_USER_PASSWORD,
+} from '../models/repositories/mockUserState';
 
 describe('mock auth and user repositories', () => {
   it('shares authentication state with the session repository', async () => {
@@ -33,30 +38,13 @@ describe('mock auth and user repositories', () => {
     );
   });
 
-  it('updates profile details and requires the current password to change email', async () => {
+  it('updates the username only', async () => {
     const state = createMockUserState();
     const userRepository = createMockUserRepository(state);
     const session = createMockSessionRepository(undefined, state);
 
-    await expect(
-      userRepository.updateCurrentUser({ email: 'updated@example.test' }),
-    ).rejects.toMatchObject({
-      problem: {
-        type: '/problems/validation-error',
-        status: 400,
-        errors: [{ field: 'currentPassword', code: 'password_required' }],
-      },
-    });
-
-    const updatedUser = await userRepository.updateCurrentUser({
-      username: 'UpdatedPlayer',
-      email: 'updated@example.test',
-      currentPassword: MOCK_USER_PASSWORD,
-    });
-    expect(updatedUser).toMatchObject({
-      username: 'UpdatedPlayer',
-      email: 'updated@example.test',
-    });
+    const updatedUser = await userRepository.updateCurrentUser({ username: 'UpdatedPlayer' });
+    expect(updatedUser).toMatchObject({ username: 'UpdatedPlayer', email: MOCK_USER.email });
     await expect(session.getCurrentUser()).resolves.toEqual(updatedUser);
   });
 
@@ -104,6 +92,20 @@ describe('mock auth and user repositories', () => {
         type: '/problems/conflict',
         status: 409,
         errors: [{ field: 'email', code: 'already_taken' }],
+      },
+    });
+  });
+
+  it('refuses the username of the other demo account, whatever its case, as the API would', async () => {
+    const userRepository = createMockUserRepository();
+
+    await expect(
+      userRepository.updateCurrentUser({ username: MOCK_OTHER_USER.username.toUpperCase() }),
+    ).rejects.toMatchObject({
+      problem: {
+        type: '/problems/conflict',
+        status: 409,
+        errors: [{ field: 'username', code: 'already_taken' }],
       },
     });
   });
