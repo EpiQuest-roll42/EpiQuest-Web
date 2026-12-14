@@ -1,0 +1,19 @@
+name: lanterne
+
+services:
+  web:
+    image: ${WEB_IMAGE:?WEB_IMAGE manquant}:${IMAGE_TAG:?IMAGE_TAG manquant}
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
