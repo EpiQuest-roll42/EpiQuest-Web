@@ -1,7 +1,7 @@
 import { Check, LoaderCircle, type LucideIcon } from 'lucide-react';
 import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
 
-export type ButtonVariant = 'primary' | 'secondary';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
 type ManagedAttributes = 'children' | 'aria-label' | 'aria-pressed' | 'aria-busy' | 'aria-disabled';
 

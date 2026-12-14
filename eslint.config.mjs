@@ -68,6 +68,9 @@ export default defineConfig([
   {
     files: ['**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx}'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
+    rules: {
+      'no-useless-escape': ['error', { allowRegexCharacters: ["'"] }],
+    },
   },
 
   prettierConfig,

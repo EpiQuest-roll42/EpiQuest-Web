@@ -1,33 +1,31 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import type { ReactNode } from 'react';
+import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router';
 import { RepositoriesProvider } from '../app/RepositoriesProvider';
-import { ThemePreferenceStorageProvider } from '../app/ThemePreferenceStorageProvider';
 import { appRoutes } from '../app/routes';
-import { createThemePreferenceStorage } from '../models/preferences/themePreferenceStorage';
-import { createMockCampaignRepository } from '../models/repositories/mockCampaignRepository';
-import { createMockSessionRepository } from '../models/repositories/mockSessionRepository';
 import type { Repositories } from '../models/repositories/Repositories';
-import { createMemoryStorage } from './storageFixtures';
+import { createTestQueryClient, createTestRepositories } from './fixtures';
 
-export function renderRoute(path: string, { session }: { session?: Repositories['session'] } = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
-  const repositories: Repositories = {
-    campaigns: createMockCampaignRepository(),
-    session: session ?? createMockSessionRepository(),
-  };
+export interface ProvidersOptions extends Partial<Repositories> {
+  queryClient?: QueryClient;
+}
+
+export function renderWithProviders(
+  ui: ReactNode,
+  { queryClient = createTestQueryClient(), ...repositories }: ProvidersOptions = {},
+) {
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <ThemePreferenceStorageProvider
-        storage={createThemePreferenceStorage(() => createMemoryStorage())}
-        initialPreference={null}
-      >
-        <RepositoriesProvider repositories={repositories}>
-          <RouterProvider router={router} />
-        </RepositoriesProvider>
-      </ThemePreferenceStorageProvider>
+      <RepositoriesProvider repositories={createTestRepositories(repositories)}>
+        {ui}
+      </RepositoriesProvider>
     </QueryClientProvider>,
   );
-  return { ...view, router };
+  return { ...view, queryClient };
+}
+
+export function renderRoute(entry: InitialEntry, options: ProvidersOptions = {}) {
+  const router = createMemoryRouter(appRoutes, { initialEntries: [entry] });
+  return { ...renderWithProviders(<RouterProvider router={router} />, options), router };
 }

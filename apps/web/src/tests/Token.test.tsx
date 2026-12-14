@@ -33,6 +33,7 @@ describe('tokenInitials', () => {
 
   it('takes the first letter of the first and last words', () => {
     expect(tokenInitials('Arwen du Nord')).toBe('AN');
+    expect(tokenInitials('Rat des cendres (caché)')).toBe('RC');
     expect(tokenInitials('  Thorin   écu-de-chêne ')).toBe('TÉ');
   });
 

@@ -1,0 +1,30 @@
+.subtitle {
+  margin: var(--space-3) 0 0;
+  color: var(--text-muted);
+}
+
+.form {
+  margin-top: var(--space-3);
+}
+
+.signup {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-label);
+  color: var(--text-muted);
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--border-default);
+}

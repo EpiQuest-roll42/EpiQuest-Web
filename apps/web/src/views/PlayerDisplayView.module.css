@@ -1,0 +1,220 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  box-sizing: border-box;
+  min-height: 100dvh;
+  padding: var(--space-4) var(--space-5);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
+}
+
+.heading {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-size-h2);
+}
+
+.mapName {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.turn {
+  flex: 1;
+  margin: 0;
+  font-size: var(--font-size-h3);
+  font-weight: 700;
+}
+
+.warning {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--state-warning);
+}
+
+.warning:empty {
+  flex-basis: 0;
+}
+
+.problem {
+  max-width: 48rem;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 64rem) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main,
+.side {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.map {
+  padding: var(--space-3);
+}
+
+.map h2,
+.map figcaption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.panel {
+  gap: var(--space-3);
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: var(--font-size-h3);
+}
+
+.initiative {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.turnItem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-inline-start-width: 0.375rem;
+  border-radius: var(--radius-small);
+  background: var(--bg-surface);
+}
+
+.turnItem[aria-current='step'] {
+  border-color: var(--accent-default);
+  background: var(--bg-raised);
+}
+
+.turnOrder {
+  grid-row: span 3;
+  align-self: start;
+  min-width: 1.5em;
+  color: var(--text-secondary);
+  font-weight: 700;
+  text-align: center;
+}
+
+.turnName {
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.turnBadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.turnBadges :global(.badge) svg {
+  width: 1em;
+  height: 1em;
+}
+
+.hitPoints {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document {
+  gap: var(--space-4);
+  padding: var(--space-6);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.documentTitle {
+  margin: 0;
+  font-size: var(--font-size-h1);
+}
+
+.documentBody {
+  max-width: 60ch;
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.6;
+}
+
+.rolls {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.roll {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-small);
+  background: var(--bg-surface);
+}
+
+.rollLine {
+  margin: 0;
+}
+
+.rollTotal {
+  font-size: var(--font-size-h3);
+  font-variant-numeric: tabular-nums;
+}
+
+.rollTime {
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+}

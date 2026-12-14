@@ -1,0 +1,487 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+  border-top: 4px solid var(--team-ally);
+}
+
+.avatar {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+.identity {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.identity > * {
+  margin: 0;
+}
+
+.nameRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.nameRow > * {
+  margin: 0;
+}
+
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary {
+  margin: 0;
+  font-size: var(--font-size-lead);
+  color: var(--text-muted);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.alert p {
+  margin: 0;
+}
+
+.abilities {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.abilities > * {
+  margin: 0;
+}
+
+.abilityList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ability {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-large);
+  background: var(--bg-raised);
+  text-align: center;
+}
+
+.abilityName {
+  font-size: var(--font-size-label);
+  font-weight: 700;
+}
+
+.abilityCode {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.abilityModifier {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h1);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.abilityScore {
+  min-width: 2.5rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-round);
+  background: var(--bg-surface);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.abilitySave {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-1);
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px solid var(--border-subtle);
+  width: 100%;
+}
+
+.abilitySaveLabel {
+  font-size: var(--font-size-caption);
+  color: var(--text-muted);
+}
+
+.saveButton {
+  min-width: var(--target-min-size);
+  padding-inline: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.saveValue {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min-size);
+  font-weight: 700;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    'combat'
+    'skills'
+    'aside'
+    'inventory'
+    'notes';
+  gap: var(--space-4);
+}
+
+.combat {
+  grid-area: combat;
+  display: flex;
+  flex-direction: column;
+}
+
+.combatActions {
+  margin-top: auto;
+}
+
+.skills,
+.inventory,
+.notesCard,
+.aside > * {
+  align-content: start;
+}
+
+.skills {
+  grid-area: skills;
+  container-type: inline-size;
+}
+
+.aside {
+  grid-area: aside;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+
+.inventory {
+  grid-area: inventory;
+}
+
+.notesCard {
+  grid-area: notes;
+}
+
+@media (min-width: 48rem) {
+  .layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'combat skills'
+      'aside aside'
+      'inventory inventory'
+      'notes notes';
+  }
+}
+
+@media (min-width: 80rem) {
+  .layout {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      'combat skills aside'
+      'inventory inventory notes';
+  }
+
+  .aside {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .aside > :last-child {
+    flex-grow: 1;
+  }
+}
+
+.subTitle {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--font-size-body);
+  font-weight: 700;
+}
+
+.hitPointsBlock {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.hitPoints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.hitPointsValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h1);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.hitPointsMax {
+  font-size: var(--font-size-h2);
+  color: var(--text-muted);
+}
+
+.hitPointsLabel {
+  color: var(--text-muted);
+}
+
+.hitPointsBar {
+  display: block;
+  height: 0.625rem;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-round);
+  background: var(--bg-raised);
+  overflow: hidden;
+}
+
+.hitPointsFill {
+  display: block;
+  height: 100%;
+  background: var(--state-success);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stat {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-medium);
+  background: var(--bg-raised);
+}
+
+.statLabel {
+  font-size: var(--font-size-label);
+  color: var(--text-muted);
+}
+
+.statValue {
+  font-family: var(--font-heading);
+  font-size: var(--font-size-h2);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.calculation {
+  min-width: 0;
+  font-size: var(--font-size-label);
+}
+
+.effects,
+.features,
+.plainList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.effect {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 4px solid var(--brand-flame);
+  border-radius: var(--radius-small);
+  background: var(--bg-raised);
+}
+
+.effectName,
+.featureName {
+  font-weight: 600;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  padding: 0.0625rem var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-round);
+  font-size: var(--font-size-label);
+  font-weight: 600;
+}
+
+.proficient {
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--accent-default);
+}
+
+.skillList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-medium);
+  overflow: hidden;
+}
+
+.skill + .skill {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.skillButton {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: 0 var(--space-3);
+  width: 100%;
+  min-height: var(--target-min-size);
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-radius: 0;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  font-weight: 400;
+  text-align: start;
+}
+
+.skillButton:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.skillName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.skillAbility {
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.skillModifier {
+  min-width: 2.5rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--bg-raised);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.skillButton .proficient {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
+@container (min-width: 34rem) {
+  .skillList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skill + .skill {
+    border-top: 0;
+  }
+
+  .skill {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .skill:nth-child(odd) {
+    border-inline-end: 1px solid var(--border-subtle);
+  }
+}
+
+.inventoryFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.inventoryFooter > p {
+  margin: 0;
+}
+
+.coins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coin {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-round);
+  background: var(--bg-raised);
+}
+
+.coinAmount {
+  font-weight: 700;
+}
+
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

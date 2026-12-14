@@ -1,6 +1,5 @@
 import type { CampaignRepository } from '../models/repositories/CampaignRepository';
 import type { CampaignSummary, CampaignSummaryPage } from '../models/api/schema';
-import type { Repositories } from '../models/repositories/Repositories';
 
 export const campaignSummary: CampaignSummary = {
   id: '00000000-0000-4000-8000-000000000011',
@@ -19,21 +18,24 @@ export const campaignPage: CampaignSummaryPage = {
   nextCursor: null,
 };
 
-export function createRepositoriesWithList(list: CampaignRepository['list']): Repositories {
+export function createCampaignsWithList(list: CampaignRepository['list']): CampaignRepository {
+  function unused(name: string) {
+    return async (): Promise<never> => {
+      throw new Error(`${name} is not used by the campaign-list ViewModel.`);
+    };
+  }
   return {
-    campaigns: {
-      list,
-      async get() {
-        throw new Error('get is not used by the campaign-list ViewModel.');
-      },
-      async create() {
-        throw new Error('create is not used by the campaign-list ViewModel.');
-      },
-    },
-    session: {
-      async getCurrentUser() {
-        return null;
-      },
-    },
+    list,
+    get: unused('get'),
+    create: unused('create'),
+    lookupInvitation: unused('lookupInvitation'),
+    join: unused('join'),
+    update: unused('update'),
+    remove: unused('remove'),
+    getInvitation: unused('getInvitation'),
+    listMembers: unused('listMembers'),
+    setMyCharacter: unused('setMyCharacter'),
+    removeMember: unused('removeMember'),
+    leave: unused('leave'),
   };
 }

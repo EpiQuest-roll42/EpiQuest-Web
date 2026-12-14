@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Lanterne API
-  version: 0.1.0
+  version: 0.3.0
   description: >-
     API de Lanterne, table de jeu de rôle virtuelle compatible 5e édition.
     Le contenu de règles servi par l'API provient du System Reference Document 5.1
@@ -167,53 +167,6 @@ paths:
                 type: string
         '401':
           $ref: '#/components/responses/Unauthorized'
-  /auth/forgot-password:
-    post:
-      tags:
-        - Auth
-      operationId: forgotPassword
-      security: []
-      summary: 'Demander la réinitialisation de son mot de passe.'
-      description: >-
-        Envoie un lien de réinitialisation par e-mail si un compte correspond. Répond toujours 204, avec
-        le même temps de réponse, que l'adresse existe ou non, pour ne pas révéler les comptes inscrits.
-        Dépend d'un service d'envoi d'e-mails (SMTP).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ForgotInput'
-      responses:
-        '204':
-          description: 'Demande prise en compte.'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /auth/reset-password:
-    post:
-      tags:
-        - Auth
-      operationId: resetPassword
-      security: []
-      summary: 'Réinitialiser son mot de passe avec le jeton reçu par e-mail.'
-      description: >-
-        Valide le jeton de réinitialisation et applique newPassword. Un jeton invalide ou expiré renvoie
-        un 400. Invalide toutes les sessions et tous les jetons existants du compte.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ResetInput'
-      responses:
-        '204':
-          description: 'Mot de passe réinitialisé.'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /users/me:
     get:
       tags:
@@ -235,9 +188,7 @@ paths:
       operationId: updateCurrentUser
       summary: "Modifier le profil de l'utilisateur connecté."
       description: >-
-        Met à jour partiellement le pseudo et l'adresse e-mail. Modifier l'adresse e-mail exige
-        currentPassword : s'il manque, la réponse est un 400 avec le code password_required ; s'il est
-        faux, un 400 avec le code invalid_credentials (jamais un 401, qui déconnecterait le client).
+        Met à jour le pseudo. L'adresse e-mail ne se modifie pas (0.3.0).
       requestBody:
         required: true
         content:
@@ -401,7 +352,7 @@ paths:
       description: >-
         Connexion obligatoire : le web garde le code lu dans le fragment du lien pendant l'inscription,
         puis appelle cette route. Le code est envoyé dans le corps, jamais dans l'URL. Un code inconnu
-        ou renouvelé renvoie 404.
+        renvoie 404.
       requestBody:
         required: true
         content:
@@ -431,7 +382,7 @@ paths:
       summary: "Rejoindre une campagne avec un code d'invitation."
       description: >-
         L'utilisateur devient joueur de la campagne. characterId est facultatif : le personnage peut
-        être choisi plus tard avec setMyCharacter. Erreurs : 404 si le code est inconnu ou renouvelé,
+        être choisi plus tard avec setMyCharacter. Erreurs : 404 si le code est inconnu,
         ou si characterId est fourni et désigne le personnage d'un autre utilisateur ; 409 already_member
         si l'utilisateur est déjà membre (MJ compris) ; 409 character_already_in_campaign si le
         personnage est déjà engagé dans une campagne.
@@ -544,27 +495,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-    post:
-      tags:
-        - Campagnes
-      operationId: renewInvitation
-      summary: "Renouveler le code d'invitation (MJ)."
-      description: "Génère un nouveau code ; l'ancien est invalidé immédiatement. Le code n'expire pas autrement."
-      responses:
-        '201':
-          description: "Nouveau code d'invitation."
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Invitation'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /campaigns/{campaignId}/members:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
@@ -660,7 +590,7 @@ paths:
       operationId: leaveCampaign
       x-phase: P3
       summary: 'Quitter une campagne (joueur).'
-      description: '409 gm_must_transfer si le MJ tente de partir sans avoir transféré son rôle.'
+      description: '409 gm_cannot_leave si le MJ tente de partir : il supprime la campagne à la place.'
       responses:
         '204':
           description: 'Campagne quittée.'
@@ -670,40 +600,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /campaigns/{campaignId}/transfer-gm:
-    parameters:
-      - $ref: '#/components/parameters/CampaignId'
-    post:
-      tags:
-        - Campagnes
-      operationId: transferGameMaster
-      x-phase: P3
-      summary: 'Transférer le rôle de MJ à un joueur (MJ).'
-      description: >-
-        L'ancien MJ devient joueur, sans personnage. 404 si userId n'est pas membre ; 400
-        cannot_transfer_to_self si userId est le MJ lui-même. Temps réel : l'ancien MJ est retiré du
-        canal MJ et abonné au canal joueurs ; le nouveau MJ passe au canal MJ.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/TransferGameMasterInput'
-      responses:
-        '200':
-          description: "Rôle transféré ; vue joueur de la campagne pour l'ancien MJ."
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CampaignPlayerView'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
   /campaigns/{campaignId}/sessions:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
@@ -2512,7 +2408,7 @@ paths:
       summary: 'Passer au tour suivant (MJ).'
       description: >-
         Refusé tant qu'une action est pending (409 pending_actions). Fin du tour : durées décomptées,
-        effets à 0 retirés. Début du tour suivant : reactionUsed remis à faux, et création des
+        effets à 0 retirés. Début du tour suivant : création des
         résolutions pending nécessaires, renvoyées dans la réponse : effets de début de tour (« prend
         feu, 1d4 »), sauvegardes répétées contre un état, jet contre la mort d'un personnage à 0 PV
         (seule voie pendant un combat), recharge d'une action de monstre.
@@ -2568,9 +2464,8 @@ paths:
       x-phase: P3
       summary: 'Proposer une action : le serveur la résout sans rien appliquer (statut pending).'
       description: >-
-        Un joueur propose pour son propre personnage, à son tour, ou hors de son tour pour une action
-        dont l'activation vaut reaction si reactionUsed est faux (409 not_your_turn, 409 reaction_used)
-        ; 403 pour un autre combattant. Le MJ propose pour n'importe quel combattant, à tout moment
+        Un joueur propose pour son propre personnage, à son tour (409 not_your_turn) ; 403 pour un autre
+        combattant. Le MJ propose pour n'importe quel combattant, à tout moment
         (actions légendaires comprises), et passe par source.kind manual pour « Ajouter un effet » ou
         corriger des PV pendant un combat. Le serveur détecte les cibles (toutes les créatures dans la
         zone, alliés compris), lance tous les dés et calcule résistances et immunités. Rien n'est
@@ -2750,7 +2645,9 @@ paths:
       description: >-
         MJ : vue gm, toutes les entrées. Joueur ou jeton d'affichage : vue party, sans les entrées
         actionCancelled ni manualCorrection, sans ce qui concerne des créatures ou des effets cachés,
-        sans les jets private des autres ni les jets hidden. Le filtrage est fait dans la requête en
+        sans les jets private des autres ni les jets hidden, sans les déplacements de pions qu'ils ne
+        voient pas ni les portes secrètes fermées, et seulement pour la carte affichée. Les entrées
+        tokenMoved et doorChanged (0.2.0) alimentent les « derniers événements » de la vue texte. Le filtrage est fait dans la requête en
         base, comme pour les jets. Le front écrit les phrases, pour l'interface comme pour le lecteur
         d'écran.
       parameters:
@@ -2830,37 +2727,15 @@ paths:
   /campaigns/{campaignId}/display-sessions:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
-    get:
-      tags:
-        - Cartes
-      operationId: listDisplaySessions
-      summary: "Lister les jetons d'affichage de la vue joueurs (MJ)."
-      description: "Le jeton lui-même n'est jamais renvoyé ici : il n'est affiché qu'une fois, à sa création."
-      parameters:
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
-      responses:
-        '200':
-          description: 'Page de jetons.'
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DisplaySessionPage'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
     post:
       tags:
         - Cartes
       operationId: createDisplaySession
       summary: "Créer un jeton d'affichage pour la vue joueurs (MJ)."
       description: >-
-        Le jeton, valable 12 heures, ne donne que la vue party, en lecture seule. Il est transmis à la
+        Le jeton, valable 12 heures, ne donne que la vue party, en lecture seule. Créer un jeton révoque
+        les jetons précédents de la campagne (0.3.0) : un lien perdu ne marche plus dès qu'on en ouvre
+        un nouveau. Il est transmis à la
         fenêtre de la vue joueurs par le fragment d'URL (/vue-joueurs#<jeton>), que le front efface
         aussitôt avec history.replaceState pour ne garder le jeton qu'en mémoire.
       responses:
@@ -2885,28 +2760,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /campaigns/{campaignId}/display-sessions/{sessionId}:
-    parameters:
-      - $ref: '#/components/parameters/CampaignId'
-      - name: sessionId
-        in: path
-        required: true
-        schema:
-          $ref: '#/components/schemas/Id'
-    delete:
-      tags:
-        - Cartes
-      operationId: revokeDisplaySession
-      summary: "Révoquer un jeton d'affichage (MJ)."
-      responses:
-        '204':
-          description: 'Jeton révoqué.'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
   /campaigns/{campaignId}/notes:
     parameters:
       - $ref: '#/components/parameters/CampaignId'
@@ -4679,7 +4532,7 @@ components:
         code:
           type: string
           description: >-
-            Code d'erreur lisible par une machine en anglais (ex: 'too_short', 'already_taken', 'password_required').  Les clients utilisent ce code pour générer les libellés traduits dans l'interface utilisateur.
+            Code d'erreur lisible par une machine en anglais (ex: 'too_short', 'already_taken', 'invalid_credentials').  Les clients utilisent ce code pour générer les libellés traduits dans l'interface utilisateur.
           example: 'too_short'
         position:
           type: integer
@@ -4819,14 +4672,10 @@ components:
       minProperties: 1
       additionalProperties: false
       description: >-
-        Données pour mettre à jour partiellement le profil actif. Modifier l'adresse e-mail exige de  remplir le champ currentPassword, retournant un code d'erreur 400 'password_required' s'il est manquant.
+        Données pour mettre à jour le profil actif : le pseudo seulement.
       properties:
         username:
           $ref: '#/components/schemas/Username'
-        email:
-          $ref: '#/components/schemas/Email'
-        currentPassword:
-          $ref: '#/components/schemas/PasswordCheck'
 
     ChangePasswordInput:
       type: object
@@ -4838,32 +4687,6 @@ components:
       properties:
         currentPassword:
           $ref: '#/components/schemas/PasswordCheck'
-        newPassword:
-          $ref: '#/components/schemas/Password'
-
-    ForgotInput:
-      type: object
-      required:
-        - email
-      additionalProperties: false
-      description: "Données requises pour initier une procédure d'oubli de mot de passe via e-mail."
-      properties:
-        email:
-          $ref: '#/components/schemas/Email'
-
-    ResetInput:
-      type: object
-      required:
-        - token
-        - newPassword
-      additionalProperties: false
-      description: 'Valide le jeton de réinitialisation et applique le nouveau mot de passe. Révoque toutes les sessions et cookies existants.'
-      properties:
-        token:
-          type: string
-          maxLength: 128
-          description: "Jeton de réinitialisation sécurisé envoyé via l'infrastructure d'e-mailing."
-          example: 'rst_8fbc2c149bd40153'
         newPassword:
           $ref: '#/components/schemas/Password'
 
@@ -5185,16 +5008,6 @@ components:
       additionalProperties: false
       properties:
         characterId:
-          $ref: '#/components/schemas/Id'
-
-    TransferGameMasterInput:
-      type: object
-      required:
-        - userId
-      additionalProperties: false
-      x-phase: P3
-      properties:
-        userId:
           $ref: '#/components/schemas/Id'
 
     # --- PERSONNAGES : PETITS TYPES ---
@@ -7875,40 +7688,6 @@ components:
         expiresAt:
           type: string
           format: date-time
-
-    DisplaySession:
-      type: object
-      required:
-        - id
-        - createdAt
-        - expiresAt
-        - lastUsedAt
-      properties:
-        id:
-          $ref: '#/components/schemas/Id'
-        createdAt:
-          type: string
-          format: date-time
-        expiresAt:
-          type: string
-          format: date-time
-        lastUsedAt:
-          type: string
-          format: date-time
-          nullable: true
-
-    DisplaySessionPage:
-      type: object
-      required:
-        - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/DisplaySession'
-        nextCursor:
-          type: string
-          nullable: true
 
     # --- CARTES : ENTRÉES ---
     CreateMapInput:
@@ -11294,7 +11073,6 @@ components:
         - hidden
         - seenByParty
         - concentration
-        - reactionUsed
         - removed
       properties:
         id:
@@ -11325,9 +11103,6 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/Concentration'
-        reactionUsed:
-          type: boolean
-          description: 'Remis à faux au début du tour du combattant.'
         removed:
           type: boolean
           description: "Retiré du combat : reste dans la liste du MJ et dans le journal, mais n'apparaît plus dans l'initiative des joueurs."
@@ -12342,6 +12117,147 @@ components:
               enum:
                 - combatEnd
 
+    JournalTokenMovedGm:
+      description: 'Pion déplacé sur une carte de la campagne.'
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - tokenMoved
+      allOf:
+        - $ref: '#/components/schemas/JournalEntryBase'
+        - type: object
+          required:
+            - type
+            - mapId
+            - tokenId
+            - tokenName
+            - hidden
+            - from
+            - to
+          properties:
+            type:
+              type: string
+              enum:
+                - tokenMoved
+            mapId:
+              $ref: '#/components/schemas/Id'
+            tokenId:
+              $ref: '#/components/schemas/Id'
+            tokenName:
+              type: string
+              maxLength: 60
+            hidden:
+              type: boolean
+              description: 'Le pion était caché aux joueurs (créature cachée, calque MJ ou case sous le brouillard) avant ou après le déplacement : aucune entrée côté joueurs.'
+            from:
+              $ref: '#/components/schemas/Cell'
+            to:
+              $ref: '#/components/schemas/Cell'
+
+    JournalTokenMovedParty:
+      description: 'Pion déplacé sur la carte affichée, visible des joueurs avant et après le déplacement : personnage, ou créature non cachée hors du calque MJ dont les deux cases sont révélées. Sinon, aucune entrée.'
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - tokenMoved
+      allOf:
+        - $ref: '#/components/schemas/JournalEntryBase'
+        - type: object
+          required:
+            - type
+            - tokenName
+            - from
+            - to
+          properties:
+            type:
+              type: string
+              enum:
+                - tokenMoved
+            tokenName:
+              type: string
+              maxLength: 60
+            from:
+              $ref: '#/components/schemas/Cell'
+            to:
+              $ref: '#/components/schemas/Cell'
+
+    JournalDoorChangedGm:
+      description: 'Porte ouverte ou fermée sur une carte de la campagne.'
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - doorChanged
+      allOf:
+        - $ref: '#/components/schemas/JournalEntryBase'
+        - type: object
+          required:
+            - type
+            - mapId
+            - doorId
+            - from
+            - to
+            - state
+            - secret
+          properties:
+            type:
+              type: string
+              enum:
+                - doorChanged
+            mapId:
+              $ref: '#/components/schemas/Id'
+            doorId:
+              $ref: '#/components/schemas/Id'
+            from:
+              $ref: '#/components/schemas/Vertex'
+            to:
+              $ref: '#/components/schemas/Vertex'
+            state:
+              $ref: '#/components/schemas/DoorState'
+            secret:
+              type: boolean
+
+    JournalDoorChangedParty:
+      description: "Porte ouverte ou fermée sur la carte affichée. Une porte secrète n'y apparaît qu'à son ouverture : la refermer ne produit aucune entrée côté joueurs."
+      type: object
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - doorChanged
+      allOf:
+        - $ref: '#/components/schemas/JournalEntryBase'
+        - type: object
+          required:
+            - type
+            - from
+            - to
+            - state
+          properties:
+            type:
+              type: string
+              enum:
+                - doorChanged
+            from:
+              $ref: '#/components/schemas/Vertex'
+            to:
+              $ref: '#/components/schemas/Vertex'
+            state:
+              $ref: '#/components/schemas/DoorState'
+
     JournalEntryGm:
       description: 'Entrée du journal, vue MJ.'
       oneOf:
@@ -12353,6 +12269,8 @@ components:
         - $ref: '#/components/schemas/JournalTurnStartGm'
         - $ref: '#/components/schemas/JournalCombatStartGm'
         - $ref: '#/components/schemas/JournalCombatEndGm'
+        - $ref: '#/components/schemas/JournalTokenMovedGm'
+        - $ref: '#/components/schemas/JournalDoorChangedGm'
       discriminator:
         propertyName: type
         mapping:
@@ -12364,6 +12282,8 @@ components:
           turnStart: '#/components/schemas/JournalTurnStartGm'
           combatStart: '#/components/schemas/JournalCombatStartGm'
           combatEnd: '#/components/schemas/JournalCombatEndGm'
+          tokenMoved: '#/components/schemas/JournalTokenMovedGm'
+          doorChanged: '#/components/schemas/JournalDoorChangedGm'
 
     JournalEntryParty:
       description: "Entrée du journal, vue joueurs. Les types actionCancelled et manualCorrection n'existent pas ici : ils n'arrivent jamais chez les joueurs."
@@ -12374,6 +12294,8 @@ components:
         - $ref: '#/components/schemas/JournalTurnStartParty'
         - $ref: '#/components/schemas/JournalCombatStartParty'
         - $ref: '#/components/schemas/JournalCombatEndParty'
+        - $ref: '#/components/schemas/JournalTokenMovedParty'
+        - $ref: '#/components/schemas/JournalDoorChangedParty'
       discriminator:
         propertyName: type
         mapping:
@@ -12383,6 +12305,8 @@ components:
           turnStart: '#/components/schemas/JournalTurnStartParty'
           combatStart: '#/components/schemas/JournalCombatStartParty'
           combatEnd: '#/components/schemas/JournalCombatEndParty'
+          tokenMoved: '#/components/schemas/JournalTokenMovedParty'
+          doorChanged: '#/components/schemas/JournalDoorChangedParty'
 
     JournalGmPage:
       type: object

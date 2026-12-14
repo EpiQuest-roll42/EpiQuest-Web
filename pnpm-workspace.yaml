@@ -1,3 +1,5 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+minimumReleaseAgeExclude:
+  - konva@10.14.0

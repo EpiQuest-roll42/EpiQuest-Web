@@ -1,5 +1,5 @@
 import { CircleAlert } from 'lucide-react';
-import { useId, type InputHTMLAttributes } from 'react';
+import { useId, type InputHTMLAttributes, type ReactNode, type Ref } from 'react';
 
 type ManagedAttributes =
   | 'id'
@@ -25,6 +25,9 @@ export interface TextFieldProps extends Omit<
   required?: boolean;
   help?: string;
   error?: string | null;
+  ref?: Ref<HTMLInputElement>;
+  describedBy?: string;
+  action?: ReactNode;
 }
 
 export function TextField({
@@ -36,14 +39,33 @@ export function TextField({
   help,
   error,
   className,
+  ref,
+  describedBy: extraDescription,
+  action,
   ...nativeProps
 }: TextFieldProps) {
   const id = useId();
   const helpId = `${id}-aide`;
   const errorId = `${id}-erreur`;
   const describedBy =
-    [help ? helpId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
+    [help ? helpId : null, extraDescription ?? null, error ? errorId : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
   const classes = ['field', error ? 'field--invalid' : null, className].filter(Boolean).join(' ');
+  const input = (
+    <input
+      {...nativeProps}
+      ref={ref}
+      id={id}
+      className="field__input"
+      type={type}
+      value={value}
+      required={required}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
 
   return (
     <div className={classes}>
@@ -56,17 +78,14 @@ export function TextField({
           </span>
         )}
       </label>
-      <input
-        {...nativeProps}
-        id={id}
-        className="field__input"
-        type={type}
-        value={value}
-        required={required}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {action === undefined ? (
+        input
+      ) : (
+        <div className="field__control">
+          {input}
+          {action}
+        </div>
+      )}
       {help && (
         <p id={helpId} className="field__help">
           {help}

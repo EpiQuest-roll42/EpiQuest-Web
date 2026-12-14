@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { RouteStatusContext } from './routeStatusContext';
 
 function useRouteStatusContext() {
@@ -27,4 +27,10 @@ export function useRouteStatus(message: string) {
     setMessage(currentOwner, message);
     return () => clearMessage(currentOwner);
   }, [clearMessage, message, setMessage]);
+}
+
+export function useRouteAnnouncement(): (message: string) => void {
+  const [message, setMessage] = useState('');
+  useRouteStatus(message);
+  return setMessage;
 }

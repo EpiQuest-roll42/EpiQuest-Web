@@ -2,7 +2,7 @@
 
 Cette page explique comment l'application web reprend la charte graphique (`docs/charte-graphique.pdf` et le fichier Figma) : couleurs, polices, tailles, focus et animations. Elle s'adresse à toute personne qui écrit un écran ou un composant.
 
-**La règle** : une couleur, une taille ou une police vient **toujours** d'une variable de la charte. Aucune valeur n'est écrite en dur dans un composant, et aucune couleur n'est ajoutée au code sans être d'abord ajoutée à la charte : les contrastes vérifiés dans la charte ne restent vrais que si le code utilise les mêmes couleurs.
+**La règle** : une couleur, une taille ou une police vient **toujours** d'une variable de la charte. Aucune valeur n'est écrite en dur dans un composant, et aucune couleur n'est ajoutée au code sans être d'abord ajoutée à la charte : les contrastes vérifiés dans la charte ne restent vrais que si le code utilise les mêmes couleurs. Le test `themeTokens.test.ts` refuse une couleur écrite en dur dans tous les fichiers CSS de `src/`, y compris les styles propres à un écran (voir [architecture-web.md](architecture-web.md#les-styles-dun-écran)).
 
 ## Les fichiers
 
@@ -12,37 +12,23 @@ Cette page explique comment l'application web reprend la charte graphique (`docs
 | `apps/web/src/theme/fonts.css`      | Les polices, hébergées par l'application.                                                  |
 | `apps/web/src/theme/base.css`       | Les styles globaux : texte, titres, liens, focus, lien d'évitement, navigation.            |
 | `apps/web/src/theme/components.css` | Les styles du bouton, du champ et du pion, décrits dans [composants.md](composants.md).    |
-| `apps/web/src/index.css`            | Importe les quatre fichiers ci-dessus, dans cet ordre.                                     |
+| `apps/web/src/index.css`            | Importe les quatre fichiers ci-dessus ; `base.css` et `components.css` dans des couches.   |
 
 Les variables portent le nom de la charte, la barre oblique devenant un tiret : `bg/app` dans Figma devient `--bg-app` en CSS.
 
+**Couches CSS** : `index.css` range `base.css` dans la couche `base` et `components.css` dans la couche `components` (`@layer base, components`). Les styles d'un écran (modules CSS, hors couche) l'emportent donc **toujours** sur les styles communs, quel que soit l'ordre de chargement des fichiers. Sans couche, un écran chargé avant `index.css` voyait ses réglages écrasés (marges, bordures), selon l'ordre d'import.
+
 ## Les deux palettes
 
-| Palette          | Usage                                                                                                                                                                                                                                    | Activation |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| **Claire**       | Préparation, sur le web et le mobile                                                                                                                                                                                                     | Par défaut |
-| **Table de jeu** | Partie, vue joueurs sur télé Toujours sur la vue joueurs ; ailleurs, bouton « Palette table de jeu » de l'en-tête (`data-theme="table"` sur `<html>`), ou au premier lancement si le système est en mode sombre (`prefers-color-scheme`) |
+| Palette          | Usage                                | Activation                                                                                                               |
+| ---------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| **Claire**       | Préparation, sur le web et le mobile | Par défaut                                                                                                               |
+| **Table de jeu** | Partie, vue joueurs sur télé         | Toujours sur la vue joueurs (`data-theme="table"`) ; ailleurs, si le système est en mode sombre (`prefers-color-scheme`) |
 
-- `data-theme="clair"` force la palette claire, même si le système est en mode sombre : c'est le choix de l'utilisateur qui l'emporte sur celui du système.
+- **Pas de bouton de palette** : l'application suit le réglage clair ou sombre du système, y compris s'il change pendant qu'elle est ouverte. Le bouton « Palette table de jeu » et le choix enregistré dans `localStorage` ont été retirés le 2026-12-13 pour simplifier le développement : la fiche ne les demande pas.
 - La palette « table de jeu » apparaît deux fois dans `tokens.css` (dans le `@media` et sous `[data-theme='table']`), parce que le CSS ne permet pas de réunir les deux conditions. Le test vérifie que les deux blocs restent identiques.
-- Sans choix enregistré, le CSS suit la préférence système dès le premier affichage. Avec un choix enregistré, `main.tsx` pose `data-theme` avant le rendu React et avant l'initialisation asynchrone des repositories.
+- `data-theme="clair"` force la palette claire, même si le système est en mode sombre. Seuls les tests s'en servent : `expectNoAxeViolationsInBothPalettes` vérifie chaque écran dans les deux palettes.
 - Les deux palettes ont les **mêmes noms de variables** : un composant écrit `var(--text-primary)` et s'affiche correctement dans les deux.
-
-### Le choix de l'utilisateur
-
-**Priorité** : le choix enregistré l'emporte sur le système. Sans choix, la palette suit le système, y compris s'il change pendant que l'application est ouverte.
-
-| Couche    | Fichier                                        | Rôle                                                                                                                                                           |
-| --------- | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Model     | `models/preferences/themePreferenceStorage.ts` | Lit et écrit le choix dans `localStorage`, sous la clé `lanterne.theme`. Une valeur inconnue vaut « pas de choix » ; une erreur du stockage ne remonte jamais. |
-| Model     | `models/preferences/systemColorScheme.ts`      | Lit `prefers-color-scheme: dark` et prévient quand il change.                                                                                                  |
-| ViewModel | `viewModels/useThemePreference.ts`             | Expose la palette affichée (`palette`), le choix enregistré (`chosenPalette`, `null` sans choix) et la commande `choosePalette`.                               |
-| app/      | `main.tsx` et `app/themePreferenceDom.ts`      | Lit le choix et pose `data-theme` **avant** le premier rendu : pas d'éclair de la mauvaise palette au chargement.                                              |
-| app/      | `app/layout/AppLayout.tsx`                     | Seul appel du hook. Met `data-theme` à jour après chaque choix et affiche le bouton.                                                                           |
-
-- `data-theme` n'est posé **que si l'utilisateur a choisi** : sans choix, aucun attribut, et le CSS suit le système.
-- Le hook n'est appelé qu'à **un seul endroit** (`AppLayout`). Deux appels donneraient deux états séparés : un clic sur le bouton ne mettrait pas à jour `data-theme`.
-- Le bouton est le composant `Button` en variante secondaire, utilisé comme bascule (`pressed`) : libellé fixe, « Palette table de jeu », et état dans `aria-pressed` (WCAG 4.1.2). Pressé, il passe à l'accent et affiche une coche, pour que l'état ne soit pas porté par la seule couleur (WCAG 1.4.1). Voir [composants.md](composants.md#le-bouton).
 
 ### Les couleurs
 
@@ -119,19 +105,19 @@ En palette claire, **rien ne s'écrit sur `--bg-fog`** : le brouillard ne porte 
 | `--font-size-h2`      | `1.5rem`    | Titre 2 · 24 · Semi Bold             |
 | `--font-size-body`    | `1rem`      | Corps · 16 · Regular, interligne 1,5 |
 | `--font-size-caption` | `0.8125rem` | Légende · 13 · Medium                |
+| `--font-size-label`   | `0.875rem`  | Libellé de champ · 14 · Semi Bold    |
 
+- **`--font-size-label`** ne figure pas dans l'échelle typographique de la charte, mais dans ses composants : le libellé « Adresse e-mail » y est dessiné en 14 px, plus petit que le texte saisi (16 px), comme dans la maquette de connexion.
 - **Cinzel** est réservée au logo, qui est un dessin vectoriel : elle n'est pas chargée par l'application.
 - **Les tailles sont en `rem`** : elles suivent la taille de texte choisie dans le navigateur, et le zoom à 200 % fonctionne sans perte (WCAG 1.4.4). Le test refuse une taille de texte ou un espacement en `px`.
-- **Les polices sont hébergées par l'application** (paquets `@fontsource-variable/inter` et `@fontsource-variable/lora`), jamais chargées depuis Google Fonts : aucune requête vers un tiers (RGPD), et l'application fonctionne hors ligne. Le test refuse toute adresse `http` dans les fichiers du thème. Licence SIL Open Font License 1.1 : voir `THIRD_PARTY_NOTICES.md`.
+- **Les polices sont hébergées par l'application** (paquets `@fontsource-variable/inter` et `@fontsource-variable/lora`), jamais chargées depuis Google Fonts : aucune requête vers un tiers (RGPD), et l'application fonctionne hors ligne. Le test refuse toute adresse `http` dans les fichiers CSS de `src/`. Licence SIL Open Font License 1.1 : voir `THIRD_PARTY_NOTICES.md`.
 
 ### La vue joueurs
 
-La vue joueurs (`/vue-joueurs`) est affichée sur l'écran partagé, souvent une télévision, dans une pièce peu éclairée. Elle est donc **toujours** en palette « table de jeu » et en texte agrandi, quel que soit le choix enregistré sur l'ordinateur du MJ.
+La vue joueurs (`/vue-joueurs`) est affichée sur l'écran partagé, souvent une télévision, dans une pièce peu éclairée. Elle est donc **toujours** en palette « table de jeu » et en texte agrandi, quel que soit le réglage du système de l'ordinateur du MJ.
 
 - `PlayerDisplayLayout` pose `data-theme="table"` et `data-text-scale="table"` sur `<html>` (`document.documentElement`) à son affichage, et les retire quand on la quitte.
-- Il **écrase** le choix posé au démarrage par `main.tsx` : la vue joueurs s'ouvre dans une seconde fenêtre (#18), où le choix de l'utilisateur, par exemple `'clair'`, est déjà appliqué avant le premier rendu.
-- Elle n'a pas de bouton de palette : le choix de l'utilisateur ne la concerne pas.
-- Test attendu : avec un choix `'clair'` appliqué comme au démarrage, `/vue-joueurs` donne `data-theme="table"` et `data-text-scale="table"` sur `<html>`.
+- Test : `/vue-joueurs` donne `data-theme="table"` et `data-text-scale="table"` sur `<html>`, et les retire au démontage.
 
 ### L'échelle « table de jeu »
 
@@ -145,6 +131,7 @@ Sur l'écran partagé, la charte multiplie la typographie par 1,5 : texte d'au m
 | `--font-size-h2`          | `1.5rem`    | `2.25rem`    |
 | `--font-size-body`        | `1rem`      | `1.5rem`     |
 | `--font-size-caption`     | `0.8125rem` | `1.25rem`    |
+| `--font-size-label`       | `0.875rem`  | `1.3125rem`  |
 | `--font-size-name`        | `1rem`      | `1.5rem`     |
 | `--font-size-roll-result` | -           | `4rem`       |
 
@@ -154,9 +141,29 @@ La légende passe à 20 px, et non à 19,5 px (13 × 1,5), pour respecter le min
 
 | Variable                                              | Valeur                                                            |
 | ----------------------------------------------------- | ----------------------------------------------------------------- |
-| `--space-1` à `--space-7`                             | `0.25`, `0.5`, `0.75`, `1`, `1.5`, `2`, `3rem`                    |
-| `--radius-small`, `--radius-medium`, `--radius-round` | `0.25rem`, `0.5rem`, `999px`                                      |
+| `--space-1` à `--space-8`                             | `0.25`, `0.5`, `0.75`, `1`, `1.5`, `2`, `3`, `4rem`               |
+| `--radius-small`, `--radius-medium`, `--radius-large` | `0.25rem`, `0.5rem`, `0.75rem` (cartes, fenêtres)                 |
+| `--radius-round`                                      | `999px` (badges, pastilles)                                       |
 | `--target-min-size`                                   | `2.75rem` (44 px, taille minimale d'une cible sur le web, charte) |
+| `--control-height`                                    | `2.75rem` (44 px, hauteur des champs et des boutons)              |
+| `--content-width`, `--content-width-narrow`           | `76rem`, `46rem` : largeur d'une page, d'une page étroite         |
+| `--header-height`                                     | `4rem`, hauteur de l'en-tête de l'application                     |
+| `--font-size-h3`, `--font-size-lead`                  | `1.25rem` (titre d'une carte), `1.0625rem` (texte d'introduction) |
+
+`--control-height` vaut le minimum web de la charte, 44 px : la refonte de l'interface a allégé les écrans, où les champs et boutons de 48 px prenaient trop de place. Le mobile garde ses 48 dp.
+
+### Teintes dérivées et ombres
+
+Quelques variables mélangent deux couleurs de la charte (`color-mix`), sans ajouter de couleur :
+
+| Variable           | Mélange                                                  | Usage                                             |
+| ------------------ | -------------------------------------------------------- | ------------------------------------------------- |
+| `--border-subtle`  | 38 % `border/default` dans `bg/surface`                  | bordure **décorative** d'une carte ou d'une liste |
+| `--bg-hover`       | entre `bg/surface` et `bg/raised`                        | survol d'une ligne, pied de carte                 |
+| `--accent-soft`    | 10 % `accent/default` dans `bg/surface`                  | fond d'un choix coché, d'une pastille d'icône     |
+| `--shadow-1`, `-2` | `text/primary` (clair) ou `bg/app` (sombre), transparent | élévation des cartes et des fenêtres              |
+
+Un texte posé sur `--bg-hover` ou `--accent-soft` reste entre ses contrastes sur `bg/surface` et sur `bg/raised`, tous deux validés par la charte. `--border-subtle` ne délimite jamais un contrôle : un champ, un bouton ou une case à cocher gardent `border/default` (3:1, WCAG 1.4.11).
 
 **Les espacements et les rayons ne figurent pas encore dans la charte** : ces valeurs sont une proposition, à valider en équipe et à reporter dans les variables Figma, pour que les maquettes et le code restent alignés.
 
@@ -171,6 +178,7 @@ Un titre ou le `main` qui reçoivent le focus par le code (`tabIndex={-1}`, apr�
 - `--duration-animation` donne la durée des animations, dont celles des dés. Un composant écrit `transition-duration: var(--duration-animation)` plutôt qu'une durée en dur.
 - Quand l'utilisateur demande moins d'animations (`prefers-reduced-motion: reduce`), elle passe à `0s` : les animations de dés sont alors désactivées, comme l'exige le sujet. `base.css` coupe aussi les animations et transitions de toute la page, y compris celles des bibliothèques.
 - Une animation ne porte jamais seule une information : le résultat d'un jet est aussi écrit, et annoncé aux lecteurs d'écran.
+- **Les dés en 3D** (three.js, [ADR 0013](../ADR/0013-des-3d-threejs.md)) ne passent pas par `--duration-animation` : ils ne sont **pas lancés du tout** avec `prefers-reduced-motion: reduce`. Leurs couleurs sont lues dans les variables au moment du jet : `--accent-default` pour le dé, `--text-on-accent` pour les chiffres, donc la palette claire ou sombre s'applique d'elle-même. Leur calque (`components/dice/DiceOverlay.module.css`) est le **seul** élément en `position: fixed` de l'application, nommé comme tel dans `themeTokens.test.ts` : il laisse passer les clics et s'efface à la première touche ou au premier clic (WCAG 2.4.11).
 
 ## Ajouter une couleur ou une variable
 
