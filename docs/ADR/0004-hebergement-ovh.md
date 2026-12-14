@@ -56,6 +56,16 @@ Organisation sur le serveur :
 - L'équipe administre elle-même le serveur : les étapes d'installation et de déploiement sont décrites dans la documentation technique (rubrique « Exploitation »).
 - Le serveur n'a qu'une seule instance : une panne coupe la démo. Il faut garder la possibilité de faire la démo en local avec `docker compose` en secours.
 
+## Mise en œuvre (2026-12-14)
+
+Ajouts faits en réalisant #6, sans changer la décision. Le détail est dans [Exploitation](../technique/exploitation.md).
+
+- Domaine `lanterne.quest` chez OVH. L'hébergement mutualisé fourni avec le domaine n'est pas utilisé : il ne peut pas faire tourner l'API, et un build de production du web refuse les données simulées.
+- Le web et l'API sont servis à la même adresse, l'API sous `/api/v1` : pas de CORS, et le cookie de session reste `SameSite=Lax`.
+- Le reverse proxy est Caddy, intégré à l'image du web, plutôt qu'un service à part.
+- Sur le VPS, la CI récupère les images avec le jeton temporaire du workflow, sans identifiant permanent.
+- L'abonnement du VPS se termine le 14 janvier 2027, sans renouvellement automatique. Après cette date, la démo se fait en local.
+
 ## Références
 
 - OVHcloud, serveurs privés virtuels : https://www.ovhcloud.com/fr/vps/
