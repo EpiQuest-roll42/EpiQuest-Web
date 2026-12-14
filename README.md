@@ -7,7 +7,7 @@
 
 > Projet réalisé dans le cadre du sujet EpiQuest (2026–2027). Ce dépôt contient l'API, l'application web et le moteur de règles. L'application mobile est dans [EpiQuest-Mobile](https://github.com/EpiQuest-roll42/EpiQuest-Mobile).
 
-- **Produit en ligne** : [lanterne.quest](https://lanterne.quest) (_après la bascule DNS, voir [Exploitation](docs/technique/exploitation.md)_)
+- **Produit en ligne** : [lanterne.quest](https://lanterne.quest) (web seul tant que l'API n'est pas déployée, voir [Exploitation](docs/technique/exploitation.md))
 - **Documentation** : [`docs/`](docs/)
 - **Suivi du projet** : [GitHub Projects](https://github.com/orgs/EpiQuest-roll42/projects)
 

@@ -94,7 +94,8 @@ Le contrat 0.3.0 ne contient plus ces routes et champs : les remettre demande de
 
 ### Livrables et qualité (parties 03 et 04)
 
-- [ ] **Déploiement continu** : chaque merge met à jour le produit en ligne avec la démo ; URL dans le README.
+- [x] **Déploiement continu** : chaque merge sur `main` met à jour https://lanterne.quest ; URL et badge dans le README.
+- [ ] **Démo en ligne** : déployer l'API et la base avec la campagne de démonstration (P2).
 - [ ] **Installation en une commande** avec import du SRD et chargement de la démo (`compose.yaml` n'a que PostgreSQL et Adminer).
 - [ ] **Documentation utilisateur** : guides MJ et joueur, guide illustré, aide-mémoire de la notation des dés, FAQ, fonctions d'accessibilité.
 - [ ] **Documentation technique** : modèle de données (entités et dictionnaire des champs), cartes et vision (ligne de vue), synchronisation des vues, exploitation (déploiement, mesures, audit).
