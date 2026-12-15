@@ -3,3 +3,6 @@ packages:
   - 'packages/*'
 minimumReleaseAgeExclude:
   - konva@10.14.0
+allowBuilds:
+  '@swc/core': true
+  '@scarf/scarf': false

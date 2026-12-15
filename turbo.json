@@ -16,6 +16,11 @@
     "generate:api": {
       "outputs": ["src/models/api/**"],
       "inputs": ["$TURBO_ROOT$/packages/api-contract/openapi.yaml", "package.json"]
+    },
+    "dev": {
+      "dependsOn": ["^build", "generate:api"],
+      "cache": false,
+      "persistent": true
     }
   }
 }

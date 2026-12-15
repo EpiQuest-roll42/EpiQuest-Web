@@ -82,6 +82,7 @@ Une ADR se lit en cinq minutes : lisez **Contexte** et **Décision**, les **Opti
 | Comment tester l'application à la main                                           | [Tester les fonctionnalités](tester-les-fonctionnalites.md) : comptes de démo et vérifications écran par écran    |
 | Une couleur, une taille de police, un espacement                                 | [Thème](technique/theme.md) et `apps/web/src/theme/tokens.css`                                                    |
 | Où mettre un nouvel écran                                                        | [Architecture du web](technique/architecture-web.md#ajouter-un-écran)                                             |
+| Où mettre une nouvelle route de l'API                                            | [Architecture de l'API](technique/architecture-api.md)                                                            |
 | Un écran pas encore maquetté                                                     | [Écrans à ajouter aux maquettes](maquettes/ecrans-a-ajouter.md)                                                   |
 | Le serveur, le déploiement, le DNS                                               | [Exploitation](technique/exploitation.md)                                                                         |
 | Pourquoi on a choisi tel outil                                                   | [Journal des ADR](ADR/README.md)                                                                                  |

@@ -1,0 +1,22 @@
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { DataSourceOptions } from 'typeorm';
+import type { DatabaseSettings } from '../config/environment.js';
+import { User } from '../users/user.entity.js';
+
+const migrationsDirectory = join(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
+
+export function databaseOptions(settings: DatabaseSettings): DataSourceOptions {
+  return {
+    type: 'postgres',
+    host: settings.host,
+    port: settings.port,
+    username: settings.username,
+    password: settings.password,
+    database: settings.name,
+    uuidExtension: 'pgcrypto',
+    entities: [User],
+    migrations: [join(migrationsDirectory, '*.js')],
+    synchronize: false,
+  };
+}
