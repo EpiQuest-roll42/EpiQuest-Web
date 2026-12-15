@@ -263,6 +263,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Swagger UI
+
+La documentation de l'API (`/api/docs`) est affichée par [Swagger UI](https://github.com/swagger-api/swagger-ui) (paquet `swagger-ui-dist`, version 5.35, fourni par `@nestjs/swagger`), envoyée au navigateur par l'API. Swagger UI est sous licence Apache 2.0, dont le texte est disponible sur https://www.apache.org/licenses/LICENSE-2.0 et dans le fichier `LICENSE` du paquet. Son fichier `NOTICE` est reproduit tel quel ci-dessous (vérifié le 2026-12-14).
+
+```
+swagger-ui
+Copyright 2020-2021 SmartBear Software Inc.
+```
+
 ## Dépendances
 
 - **Web** : `pnpm licenses list` produit la liste des licences des dépendances. Cette partie de la page pourra en être générée plutôt que tenue à la main.
