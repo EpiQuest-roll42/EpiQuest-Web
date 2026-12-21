@@ -115,7 +115,7 @@ docker compose up db    # la base seule
 pnpm dev                # l'API (port 3000) et le web (port 5173), relancés à chaque modification
 ```
 
-L'API lit le `.env` de la racine. Par défaut, le web utilise des données simulées. Pour le brancher sur l'API, renseignez `VITE_API_MODE=http` dans `.env` (voir [l'architecture du web](docs/technique/architecture-web.md)).
+L'API lit le `.env` de la racine. Par défaut, le web utilise des données simulées. Pour le brancher sur l'API, renseignez `VITE_API_MODE=http` dans `.env` (voir [l'architecture du web](docs/technique/architecture-web.md)) : Vite transmet alors `/api/*` à l'API, et l'inscription, la connexion et la déconnexion passent par la vraie base.
 
 Pour créer ou jouer une migration de la base, voir [l'architecture de l'API](docs/technique/architecture-api.md#base-de-données-et-migrations).
 

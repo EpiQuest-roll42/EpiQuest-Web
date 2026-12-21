@@ -60,17 +60,18 @@ Pour le régénérer à la main : `pnpm --filter @lanterne/web generate:api`.
 
 L'implémentation des repositories est choisie **à un seul endroit**, `src/app/createRepositories.ts`, selon ces variables d'environnement (voir `.env.example`) :
 
-| Variable            | Valeurs                        | Par défaut                                                                                 |
-| ------------------- | ------------------------------ | ------------------------------------------------------------------------------------------ |
-| `VITE_API_MODE`     | `mock` ou `http`               | `mock` en développement, **obligatoire** en production                                     |
-| `VITE_API_BASE_URL` | URL de l'API                   | `http://localhost:3000/api/v1` en développement, **obligatoire** en production avec `http` |
-| `VITE_MOCK_SESSION` | `authenticated` ou `anonymous` | `authenticated` ; lue seulement avec `mock`, pour simuler un visiteur connecté ou non      |
+| Variable            | Valeurs                        | Par défaut                                                                            |
+| ------------------- | ------------------------------ | ------------------------------------------------------------------------------------- |
+| `VITE_API_MODE`     | `mock` ou `http`               | `mock` en développement, **obligatoire** en production                                |
+| `VITE_API_BASE_URL` | URL de l'API                   | `/api/v1` en développement, **obligatoire** en production avec `http`                 |
+| `VITE_MOCK_SESSION` | `authenticated` ou `anonymous` | `authenticated` ; lue seulement avec `mock`, pour simuler un visiteur connecté ou non |
 
 - En production, une variable absente, ou `mock`, **empêche l'application de démarrer**, avec un message clair : un site en ligne ne doit jamais afficher de données inventées. Une valeur inconnue de `VITE_MOCK_SESSION` empêche aussi le démarrage.
 - Les données simulées sont chargées par un `import()` dynamique : elles **ne figurent pas** dans le build de production.
 - **Les dés simulés** (`models/repositories/mockDice.ts`) suivent une suite fixe par défaut, pour que les tests vérifient des valeurs précises. L'application de démonstration passe en tirage au hasard (`setMockDiceMode('random')` dans `createRepositories`, `crypto.getRandomValues` sans biais de modulo). En P2, c'est le serveur qui tire : ce réglage disparaît avec les mocks.
 - Les repositories `http` partagent **un seul client** (`models/repositories/apiClient.ts`), qui envoie le cookie de session (`credentials: 'include'`, ADR 0008). Les repositories de la vue joueurs envoient le jeton dans `X-Display-Token` avec `credentials: 'omit'` (contrat, `displayAuth`).
 - Vite charge le `.env` de la racine du dépôt (`envDir: '../..'` dans `apps/web/vite.config.ts`), cohérent avec l'emplacement indiqué par `.env.example`.
+- En développement, le serveur de Vite transmet `/api/*` à l'API (`http://localhost:API_PORT`), comme Caddy en production. Le web et l'API ont donc la même origine : le cookie de session `SameSite=Strict` est envoyé, et l'API n'a pas besoin de CORS.
 
 Les implémentations `mock` sont créées par une fonction (`createMockCampaignRepository()`, `createMockCharacterRepository()`, `createMockDiceRepository()`, `createMockMapRepository()`, `createMockPlayerRollRepository()`, `createMockPlayerSceneRepository()`, `createMockSessionRepository()`) : chaque appel donne une instance neuve, avec ses propres données. Elles renvoient des **copies**, comme le ferait le réseau. `createMockSessionRepository(null)` simule un visiteur non connecté. Les mocks Auth, User et Session peuvent partager un même état créé par `createMockUserState()` ; sans état partagé fourni, chaque factory reste isolée. `createRepositories` enregistre Auth, Campaign, Character, DisplaySession, PlayerRoll, PlayerScene, Session, SRD, User et les repositories de la table (voir plus bas), et **crée un seul état pour Auth, Session et User** : se connecter par `auth.login` change l'utilisateur que renvoie `session.getCurrentUser`. Le mock Map reste une factory indépendante, non enregistrée, pour le moment.
 
