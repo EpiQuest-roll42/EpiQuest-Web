@@ -12,7 +12,7 @@ const logLevels: LogLevel[] = environment.production
   : ['log', 'warn', 'error', 'fatal', 'debug'];
 
 const app = await NestFactory.create(AppModule.forRoot(environment), { logger: logLevels });
-configureApp(app, { production: environment.production });
+configureApp(app, { production: environment.production, trustProxy: environment.trustProxy });
 await app.listen(environment.port);
 
 const origin = `http://localhost:${environment.port}`;

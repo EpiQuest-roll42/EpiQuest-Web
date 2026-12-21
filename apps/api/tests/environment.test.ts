@@ -14,6 +14,7 @@ describe('readEnvironment', () => {
     expect(environment).toEqual({
       production: false,
       port: 3000,
+      trustProxy: 0,
       database: {
         host: 'localhost',
         port: 5432,
@@ -51,5 +52,13 @@ describe('readEnvironment', () => {
       /API_PORT.*"trois mille"/,
     );
     expect(() => readEnvironment({ ...database, DB_PORT: '70000' })).toThrow(/DB_PORT/);
+  });
+
+  it('reads the number of proxies in front of the API', () => {
+    expect(readEnvironment({ ...database, TRUST_PROXY: '1' }).trustProxy).toBe(1);
+    expect(() => readEnvironment({ ...database, TRUST_PROXY: 'yes' })).toThrow(
+      /TRUST_PROXY.*"yes"/,
+    );
+    expect(() => readEnvironment({ ...database, TRUST_PROXY: '-1' })).toThrow(/TRUST_PROXY/);
   });
 });

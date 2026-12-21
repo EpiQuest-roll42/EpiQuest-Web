@@ -21,7 +21,7 @@ import {
 } from '../models/repositories/httpTableRepositories';
 import { createHttpUserRepository } from '../models/repositories/httpUserRepository';
 
-const DEVELOPMENT_API_BASE_URL = 'http://localhost:3000/api/v1';
+const DEVELOPMENT_API_BASE_URL = '/api/v1';
 
 async function createMockRepositories(): Promise<Repositories> {
   const mockSessionMode = import.meta.env.VITE_MOCK_SESSION || undefined;

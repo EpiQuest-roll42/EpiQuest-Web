@@ -22,5 +22,6 @@ Pour en ajouter une : copier `0000-modele.md`, prendre le numéro suivant, l'ouv
 | [0014](0014-carte-react-konva.md)          | react-konva pour afficher et manipuler la carte                 | Accepté |
 | [0015](0015-deplacement-des-pions.md)      | Déplacement des pions : le MJ glisse, clique ou vise au clavier | Accepté |
 | [0016](0016-murs-et-portes-a-la-souris.md) | Murs et portes : tracés à la souris sur les coins de la grille  | Proposé |
+| [0017](0017-sessions-et-hachage.md)        | Sessions opaques en base et mots de passe hachés avec Argon2id  | Proposé |
 
 Ce journal couvre les décisions qui concernent tout le projet, y compris le mobile. Les décisions propres à l'application Flutter sont consignées dans `docs/adr/` du repo EpiQuest-Mobile.

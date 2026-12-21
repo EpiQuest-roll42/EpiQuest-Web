@@ -12,6 +12,7 @@ export interface DatabaseSettings {
 export interface Environment {
   readonly production: boolean;
   readonly port: number;
+  readonly trustProxy: number;
   readonly database: DatabaseSettings;
 }
 
@@ -39,6 +40,7 @@ export function readEnvironment(variables: NodeJS.ProcessEnv = process.env): Env
   return {
     production: variables.NODE_ENV === 'production',
     port: readPort(variables, 'API_PORT', 3000),
+    trustProxy: readProxyHops(variables),
     database: {
       host: variables.DB_HOST || 'localhost',
       port: readPort(variables, 'DB_PORT', 5432),
@@ -61,4 +63,18 @@ function readPort(variables: NodeJS.ProcessEnv, name: string, fallback: number):
     );
   }
   return port;
+}
+
+function readProxyHops(variables: NodeJS.ProcessEnv): number {
+  const raw = variables.TRUST_PROXY;
+  if (!raw) {
+    return 0;
+  }
+  const hops = Number(raw);
+  if (!Number.isInteger(hops) || hops < 0 || hops > 10) {
+    throw new EnvironmentError(
+      `TRUST_PROXY doit être le nombre de proxys devant l'API, entre 0 et 10 (valeur reçue : "${raw}").`,
+    );
+  }
+  return hops;
 }
