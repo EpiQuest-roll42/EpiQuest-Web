@@ -8,14 +8,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-
-export interface Problem {
-  type: string;
-  title: string;
-  status: number;
-  detail?: string;
-  instance: string;
-}
+import { type Problem, ProblemException, problemType } from './problem.js';
 
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
@@ -39,7 +32,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
 
     const problem: Problem = {
-      type: 'about:blank',
+      type: problemType(status),
       title: STATUS_CODES[status] ?? 'Error',
       status,
       instance: request.originalUrl,
@@ -47,6 +40,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const detail = describe(exception);
     if (detail && (!serverError || this.exposeServerErrors)) {
       problem.detail = detail;
+    }
+    if (exception instanceof ProblemException && exception.errors.length > 0) {
+      problem.errors = [...exception.errors];
     }
 
     response.status(status).type('application/problem+json').json(problem);

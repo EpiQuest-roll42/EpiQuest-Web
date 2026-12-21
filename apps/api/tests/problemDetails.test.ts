@@ -19,7 +19,7 @@ describe('errors as problem details (RFC 9457)', () => {
     expect(response.status).toBe(404);
     expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(response.body).toMatchObject({
-      type: 'about:blank',
+      type: '/problems/not-found',
       title: 'Not Found',
       status: 404,
       instance: '/api/v1/nothing-here',

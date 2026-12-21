@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readContract } from '../src/app.setup.js';
+import { readContract } from '../src/common/contract.js';
 import { createTestApp } from './testApp.js';
 
 describe('Swagger on /api/docs', () => {
