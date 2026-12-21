@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { Session } from '../src/auth/session.entity.js';
 import { type NewSession, SessionStore, type StoredSession } from '../src/auth/session.store.js';
+import type { CampaignRole } from '../src/campaigns/campaign-role.js';
+import { MembershipStore } from '../src/campaigns/membership.store.js';
 import { Clock } from '../src/common/clock.js';
 import type { User } from '../src/users/user.entity.js';
 import { DuplicateUserError, type UniqueUserField, UserStore } from '../src/users/user.store.js';
@@ -104,5 +106,17 @@ export class MemorySessionStore extends SessionStore {
         session.userId !== userId ||
         (session.lastUsedAt >= usedBefore && session.createdAt >= createdBefore),
     );
+  }
+}
+
+export class MemoryMembershipStore extends MembershipStore {
+  private readonly roles = new Map<string, CampaignRole>();
+
+  add(campaignId: string, userId: string, role: CampaignRole): void {
+    this.roles.set(`${campaignId}:${userId}`, role);
+  }
+
+  async findRole(campaignId: string, userId: string): Promise<CampaignRole | null> {
+    return this.roles.get(`${campaignId}:${userId}`) ?? null;
   }
 }

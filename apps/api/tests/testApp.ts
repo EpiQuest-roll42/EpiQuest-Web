@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { Controller, Get, type INestApplication, type Type } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
@@ -8,12 +9,20 @@ import { AuthModule } from '../src/auth/auth.module.js';
 import { Public } from '../src/auth/public.decorator.js';
 import { Session } from '../src/auth/session.entity.js';
 import { SessionStore } from '../src/auth/session.store.js';
+import { CampaignMember } from '../src/campaigns/campaign-member.entity.js';
+import { MembershipStore } from '../src/campaigns/membership.store.js';
 import { Clock } from '../src/common/clock.js';
 import { RateLimitModule } from '../src/common/rate-limit.module.js';
 import { HealthController } from '../src/health/health.controller.js';
+import { PermissionsModule } from '../src/permissions/permissions.module.js';
 import { User } from '../src/users/user.entity.js';
 import { UserStore } from '../src/users/user.store.js';
-import { FakeClock, MemorySessionStore, MemoryUserStore } from './memoryStores.js';
+import {
+  FakeClock,
+  MemoryMembershipStore,
+  MemorySessionStore,
+  MemoryUserStore,
+} from './memoryStores.js';
 
 @Public()
 @Controller('failing')
@@ -36,6 +45,7 @@ export interface TestApp {
   readonly clock: FakeClock;
   readonly users: MemoryUserStore;
   readonly sessions: MemorySessionStore;
+  readonly memberships: MemoryMembershipStore;
 }
 
 export async function createTestContext(options: TestAppOptions = {}): Promise<TestApp> {
@@ -47,9 +57,10 @@ export async function createTestContext(options: TestAppOptions = {}): Promise<T
   const clock = new FakeClock();
   const users = new MemoryUserStore(clock);
   const sessions = new MemorySessionStore(users);
+  const memberships = new MemoryMembershipStore();
 
   const moduleRef = await Test.createTestingModule({
-    imports: [RateLimitModule, AuthModule],
+    imports: [DiscoveryModule, RateLimitModule, AuthModule, PermissionsModule],
     controllers: [HealthController, ...(options.controllers ?? [])],
     providers: [{ provide: DataSource, useValue: dataSource }],
   })
@@ -57,6 +68,10 @@ export async function createTestContext(options: TestAppOptions = {}): Promise<T
     .useValue({})
     .overrideProvider(getRepositoryToken(Session))
     .useValue({})
+    .overrideProvider(getRepositoryToken(CampaignMember))
+    .useValue({})
+    .overrideProvider(MembershipStore)
+    .useValue(memberships)
     .overrideProvider(UserStore)
     .useValue(users)
     .overrideProvider(SessionStore)
@@ -71,7 +86,7 @@ export async function createTestContext(options: TestAppOptions = {}): Promise<T
     trustProxy: options.trustProxy ?? 0,
   });
   await app.init();
-  return { app, clock, users, sessions };
+  return { app, clock, users, sessions, memberships };
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication> {
