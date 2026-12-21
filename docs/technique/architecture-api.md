@@ -16,7 +16,9 @@ apps/api/src/
 ├── migrations/             migrations versionnées, jouées au démarrage
 ├── health/                 GET /health
 ├── users/                  entité User et son stockage (UserStore)
-└── auth/                   inscription, connexion, sessions, /users/me
+├── auth/                   inscription, connexion, sessions, /users/me
+├── campaigns/              entités Campaign et CampaignMember, rôle d'un membre (MembershipStore)
+└── permissions/            @CampaignAccess : rôle MJ ou joueur vérifié sur chaque route de campagne
 ```
 
 Un domaine du contrat (utilisateurs, campagnes, personnages, cartes…) devient un module NestJS dans son propre dossier, avec son entité, ses contrôleurs et ses services. Une nouvelle entité s'ajoute aussi à la liste `entities` de `database/database-options.ts`.
@@ -126,6 +128,45 @@ Le garde lit d'abord l'en-tête `Authorization: Bearer …`, sinon le cookie `la
 
 Au-delà, l'API répond 429 avec `Retry-After`. Derrière un proxy, l'adresse du client vient de `X-Forwarded-For`, seulement si `TRUST_PROXY` le permet (voir « Configuration »). Les compteurs sont en mémoire : ils repartent de zéro au redémarrage, ce qui suffit avec une seule instance de l'API.
 
+## Permissions
+
+Le serveur vérifie les droits sur chaque requête : l'interface peut cacher un bouton, mais c'est l'API qui refuse.
+
+**Qui peut appeler une route** :
+
+| Cas                                                  | Réponse                                             |
+| ---------------------------------------------------- | --------------------------------------------------- |
+| pas de session                                       | 401                                                 |
+| route de campagne, l'utilisateur n'en est pas membre | 404, la même que pour une campagne qui n'existe pas |
+| membre, mais sans le rôle demandé                    | 403                                                 |
+
+Le 404 au non-membre vient du contrat : un 403 dirait que la campagne existe.
+
+**Rôle par campagne** : la table `campaign_members` relie un utilisateur à une campagne avec le rôle `gm` (MJ) ou `player` (joueur). Une campagne a un seul MJ (index unique partiel `campaign_members_one_gm_key`). Les routes de création et d'invitation, qui remplissent ces tables, viennent avec P2-05 (#23).
+
+**Dans un contrôleur**, toute route sous `/campaigns/:campaignId` déclare qui y a droit :
+
+```ts
+@CampaignAccess('gm')               // MJ seulement
+@CampaignAccess('gm', 'player')     // tout membre
+@CampaignAccess('player')           // joueurs seulement
+```
+
+Le décorateur se met sur une méthode ou sur tout le contrôleur. Il pose `CampaignAccessGuard`, qui lit le rôle de l'utilisateur de la session (jamais un identifiant venu de la requête) et le donne à la route par `@CurrentMembership()` (`{ campaignId, role }`). Le garde passe après l'authentification : sans session, la réponse est 401 avant toute lecture de la campagne.
+
+Le rôle autorise ou non la route. Ce que la route renvoie dépend aussi du rôle (vue MJ ou vue joueur, projection par spectateur) : c'est au service de la route de le faire, avec `membership.role`.
+
+**Tests de toutes les routes** (`tests/accessControl.test.ts`) : le test liste les routes de l'application depuis les métadonnées de NestJS, sans liste à tenir à jour, et vérifie pour chacune :
+
+- sans session, 401, sauf pour les routes publiques, dont la liste est écrite dans le test : en ajouter une se voit en revue ;
+- `@CampaignAccess` est présent si et seulement si le chemin contient `:campaignId` ;
+- un non-membre reçoit 404, et chaque rôle non autorisé reçoit 403 ;
+- la route existe dans le contrat, avec la même méthode.
+
+Une nouvelle route est donc testée dès qu'elle existe, et un oubli de `@CampaignAccess` fait échouer la CI. Deux contrôleurs factices (`tests/campaignFixtures.ts`) font tourner ces vérifications tant qu'aucune vraie route de campagne n'existe.
+
+Le jeton d'affichage de la vue joueurs (`X-Display-Token`) viendra avec P2-10.
+
 ## Journal
 
 En développement, chaque requête est journalisée (`GET /health 200 4 ms`), ainsi que les messages `debug`. En production, seuls `log`, `warn`, `error` et `fatal` sont gardés.
@@ -149,6 +190,7 @@ S'il manque une variable obligatoire, l'API refuse de démarrer et nomme toutes 
 
 - `synchronize` est toujours désactivé : le schéma ne change que par migration (ADR 0002).
 - L'API joue les migrations en attente à chaque démarrage (`migrationsRun`). Une base neuve est donc prête après `docker compose up`.
+- Les tables `campaigns` et `campaign_members` (clé primaire `campaign_id, user_id`) gardent le rôle de chaque membre ; supprimer une campagne ou un utilisateur supprime ses lignes de `campaign_members`.
 - La table `sessions` référence `users` (`ON DELETE CASCADE`) et a un index unique sur `token_hash`.
 - La table `users` (première migration) a des index uniques sur `lower(username)` et `lower(email)`, car le contrat demande une unicité insensible à la casse. Ces index sont déclarés dans l'entité avec `synchronize: false`, pour que TypeORM ne cherche pas à les supprimer.
 
@@ -166,7 +208,7 @@ pnpm --filter @lanterne/api migration:revert
 
 `pnpm --filter @lanterne/api test` lance Vitest. Les décorateurs de NestJS ont besoin des métadonnées de types, que le compilateur par défaut de Vitest ne produit pas : `vitest.config.ts` passe donc par SWC (`unplugin-swc`).
 
-Les tests (`tests/testApp.ts`) créent l'application avec la même configuration que `main.ts` (`configureApp`), les vrais modules, la vraie limite de débit et le vrai hachage. Seul le stockage change : les services passent par `UserStore` et `SessionStore`, que les tests remplacent par des versions en mémoire (`tests/memoryStores.ts`), avec une horloge qu'ils avancent pour vérifier l'expiration des sessions. Ils tournent donc sans PostgreSQL, y compris dans la CI.
+Les tests (`tests/testApp.ts`) créent l'application avec la même configuration que `main.ts` (`configureApp`), les vrais modules, la vraie limite de débit et le vrai hachage. Seul le stockage change : les services passent par `UserStore`, `SessionStore` et `MembershipStore`, que les tests remplacent par des versions en mémoire (`tests/memoryStores.ts`), avec une horloge qu'ils avancent pour vérifier l'expiration des sessions. Ils tournent donc sans PostgreSQL, y compris dans la CI.
 
 Les versions TypeORM de ces stockages sont vérifiées à la main contre une vraie base. Les tests de l'API contre PostgreSQL en CI viendront avec P2-20 (#37).
 
