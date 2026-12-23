@@ -4,6 +4,7 @@ import type { DataSourceOptions } from 'typeorm';
 import { Session } from '../auth/session.entity.js';
 import { CampaignMember } from '../campaigns/campaign-member.entity.js';
 import { Campaign } from '../campaigns/campaign.entity.js';
+import { Character } from '../characters/character.entity.js';
 import type { DatabaseSettings } from '../config/environment.js';
 import { User } from '../users/user.entity.js';
 
@@ -18,7 +19,7 @@ export function databaseOptions(settings: DatabaseSettings): DataSourceOptions {
     password: settings.password,
     database: settings.name,
     uuidExtension: 'pgcrypto',
-    entities: [User, Session, Campaign, CampaignMember],
+    entities: [User, Session, Campaign, CampaignMember, Character],
     migrations: [join(migrationsDirectory, '*.js')],
     synchronize: false,
   };

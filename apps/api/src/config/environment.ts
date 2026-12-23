@@ -13,6 +13,7 @@ export interface Environment {
   readonly production: boolean;
   readonly port: number;
   readonly trustProxy: number;
+  readonly webUrl: string;
   readonly database: DatabaseSettings;
 }
 
@@ -41,6 +42,7 @@ export function readEnvironment(variables: NodeJS.ProcessEnv = process.env): Env
     production: variables.NODE_ENV === 'production',
     port: readPort(variables, 'API_PORT', 3000),
     trustProxy: readProxyHops(variables),
+    webUrl: readWebUrl(variables),
     database: {
       host: variables.DB_HOST || 'localhost',
       port: readPort(variables, 'DB_PORT', 5432),
@@ -77,4 +79,20 @@ function readProxyHops(variables: NodeJS.ProcessEnv): number {
     );
   }
   return hops;
+}
+
+function readWebUrl(variables: NodeJS.ProcessEnv): string {
+  const raw = variables.WEB_URL || 'http://localhost:5173';
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new EnvironmentError(`WEB_URL doit être une adresse web (valeur reçue : "${raw}").`);
+  }
+  if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.search || url.hash) {
+    throw new EnvironmentError(
+      `WEB_URL doit être une adresse http ou https, sans paramètre (valeur reçue : "${raw}").`,
+    );
+  }
+  return url.href.replace(/\/+$/, '');
 }

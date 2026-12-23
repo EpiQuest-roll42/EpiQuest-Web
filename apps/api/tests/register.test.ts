@@ -99,7 +99,7 @@ describe('POST /auth/register', () => {
     const response = await register(['a', 'list']);
 
     expect(response.status).toBe(400);
-    expect(response.body.detail).toBe('The request body must be a JSON object.');
+    expect(response.body.detail).toBe('The request must be a JSON object.');
   });
 
   it('answers 409 when the email is taken, whatever its case', async () => {

@@ -2,6 +2,7 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -16,6 +17,13 @@ export class Campaign {
 
   @Column({ type: 'varchar', length: 2000, nullable: true })
   description!: string | null;
+
+  @Index('campaigns_invitation_code_key', { unique: true })
+  @Column({ name: 'invitation_code', type: 'char', length: 11 })
+  invitationCode!: string;
+
+  @Column({ name: 'invitation_created_at', type: 'timestamptz' })
+  invitationCreatedAt!: Date;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt!: Date;
