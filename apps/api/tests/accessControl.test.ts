@@ -5,11 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CAMPAIGN_ROLES } from '../src/campaigns/campaign-role.js';
 import { readContract } from '../src/common/contract.js';
 import { ALICE, registerAlice, sessionCookie } from './authHelpers.js';
-import { CampaignFixtureController, GmFixtureController } from './campaignFixtures.js';
 import { fillPath, listRoutes, type RouteInfo, routeName } from './routes.js';
 import { createTestContext, type TestApp } from './testApp.js';
-
-const FIXTURES = [CampaignFixtureController, GmFixtureController];
 
 const PUBLIC_ROUTES = [
   'POST /api/v1/auth/login',
@@ -18,8 +15,8 @@ const PUBLIC_ROUTES = [
   'GET /health',
 ];
 
-const context: TestApp = await createTestContext({ controllers: FIXTURES });
-const routes = listRoutes(context.app, FIXTURES);
+const context: TestApp = await createTestContext();
+const routes = listRoutes(context.app);
 const protectedRoutes = routes.filter((route) => !route.isPublic);
 const campaignRoutes = routes.filter((route) => route.path.includes(':campaignId'));
 const contractRoutes = routes.filter((route) => !route.fixture && route.path !== '/health');

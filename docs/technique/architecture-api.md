@@ -9,7 +9,8 @@ apps/api/src/
 ├── main.ts                 démarrage : lit l'environnement, crée l'application, écoute
 ├── app.module.ts           assemble les modules
 ├── app.setup.ts            préfixe /api/v1, proxy, erreurs, journal des requêtes, Swagger
-├── config/environment.ts   lit et vérifie les variables d'environnement
+├── config/                 variables d'environnement (environment.ts), réglages partagés
+│                           par tous les modules : adresse du web, horloge (config.module.ts)
 ├── common/                 ce qui sert à tous les modules : format des erreurs, validation
 │                           par le contrat, limite de débit, horloge
 ├── database/               connexion TypeORM, DataSource de la CLI des migrations
@@ -17,7 +18,8 @@ apps/api/src/
 ├── health/                 GET /health
 ├── users/                  entité User et son stockage (UserStore)
 ├── auth/                   inscription, connexion, sessions, /users/me
-├── campaigns/              entités Campaign et CampaignMember, rôle d'un membre (MembershipStore)
+├── campaigns/              campagnes, invitations et membres (routes, CampaignStore)
+├── characters/             entité Character minimale, en attendant P2-06 (CharacterStore)
 └── permissions/            @CampaignAccess : rôle MJ ou joueur vérifié sur chaque route de campagne
 ```
 
@@ -86,7 +88,13 @@ register(@ContractBody('RegisterInput') input: RegisterInput) { … }
 | `additionalProperties` | `unknown_field`  |           |
 | `type`                 | `invalid_type`   |           |
 
-Un nom de schéma absent du contrat fait échouer le démarrage, et donc les tests.
+Les paramètres d'URL suivent le même principe : `@ContractQuery('listMyCampaigns')` reprend les paramètres `in: query` de l'opération du contrat, convertit les nombres (`limit=20`), applique les valeurs par défaut et refuse un paramètre inconnu. `minimum` et `maximum` donnent `too_small` (`{ min }`) et `too_large` (`{ max }`).
+
+`ContractBody` accepte une préparation avant la validation : `trimFields('name')` retire les espaces autour du nom d'une campagne, comme le demande le contrat.
+
+Le contrat écrit souvent un objet facultatif ainsi : `nullable: true` avec `allOf: [CharacterBrief]`. Lu à la lettre, OpenAPI 3.0 refuserait `null`, car le `allOf` s'applique quand même. Le validateur le lit comme « `CharacterBrief` ou `null` », comme les types générés pour le web (openapi-typescript).
+
+Un nom de schéma ou d'opération absent du contrat fait échouer le démarrage, et donc les tests.
 
 ## Authentification
 
@@ -163,9 +171,50 @@ Le rôle autorise ou non la route. Ce que la route renvoie dépend aussi du rôl
 - un non-membre reçoit 404, et chaque rôle non autorisé reçoit 403 ;
 - la route existe dans le contrat, avec la même méthode.
 
-Une nouvelle route est donc testée dès qu'elle existe, et un oubli de `@CampaignAccess` fait échouer la CI. Deux contrôleurs factices (`tests/campaignFixtures.ts`) font tourner ces vérifications tant qu'aucune vraie route de campagne n'existe.
+Une nouvelle route est donc testée dès qu'elle existe, et un oubli de `@CampaignAccess` fait échouer la CI. Les contrôleurs factices de `tests/campaignFixtures.ts` ne servent plus qu'aux tests du garde lui-même (`tests/permissions.test.ts`).
 
 Le jeton d'affichage de la vue joueurs (`X-Display-Token`) viendra avec P2-10.
+
+## Campagnes
+
+Routes du contrat (tag Campagnes) écrites en P2 :
+
+| Route                                             | Qui         | Rôle                                                   |
+| ------------------------------------------------- | ----------- | ------------------------------------------------------ |
+| `POST /campaigns`                                 | tout compte | crée la campagne ; le créateur en devient le MJ        |
+| `GET /campaigns`                                  | tout compte | mes campagnes, avec mon rôle (`myRole`), filtre `role` |
+| `POST /invitations/lookup`                        | tout compte | aperçu d'une campagne à partir d'un code               |
+| `POST /campaigns/join`                            | tout compte | rejoindre comme joueur, avec ou sans personnage        |
+| `GET /campaigns/:campaignId`                      | membre      | vue MJ (avec l'invitation) ou vue joueur               |
+| `GET /campaigns/:campaignId/invitation`           | MJ          | code et lien d'invitation                              |
+| `GET /campaigns/:campaignId/members`              | membre      | MJ d'abord, puis les joueurs par date d'arrivée        |
+| `PUT /campaigns/:campaignId/members/me/character` | joueur      | choisir ou changer son personnage                      |
+
+Modifier, supprimer, quitter une campagne et retirer un membre sont en P3 (`x-phase: P3`). Les séances (`/campaigns/:campaignId/sessions`) ne sont pas encore écrites.
+
+**Un compte peut être MJ d'une campagne et joueur d'une autre** : le rôle est porté par chaque ligne de `campaign_members`, pas par le compte.
+
+**Projection par spectateur** : `GET /campaigns/:campaignId` renvoie `CampaignGmView` au MJ et `CampaignPlayerView` à un joueur. La vue joueur ne contient pas le code d'invitation. Dans la liste des campagnes, `myCharacter` n'apparaît que pour un joueur.
+
+**Invitation** :
+
+- le code est tiré au hasard (`crypto.randomInt`) : 10 caractères de l'alphabet Crockford base32 (sans I, L, O ni U), soit 50 bits, au format `XXXXX-XXXXX` ;
+- la saisie ignore la casse : le serveur met le code en majuscules avant de le chercher ;
+- le lien est `WEB_URL/rejoindre#CODE` : le code est dans le fragment, que le navigateur n'envoie jamais au serveur ;
+- si le code tiré existe déjà (index unique), le serveur en tire un autre, jusqu'à 5 fois ;
+- `lookup` et `join` partagent une limite de 30 essais par 15 minutes et par IP, pour qu'on ne puisse pas deviner un code. La création de campagnes est limitée à 30 par heure.
+
+**Personnage** : un joueur rattache un de **ses** personnages, à l'arrivée (`characterId` dans `join`) ou plus tard (`PUT …/members/me/character`).
+
+- Le personnage d'un autre compte répond 404, comme un personnage qui n'existe pas.
+- Un personnage n'est que dans une seule campagne à la fois (index unique partiel `campaign_members_character_id_key`) ; sinon, 409 `character_already_in_campaign`.
+- Changer de personnage libère le précédent.
+
+La table `characters` n'a pour l'instant que ce que demande `CharacterBrief` (nom, statut, niveau, espèce et classe en `jsonb`, propriétaire). Les routes `/characters` et le reste de la fiche viennent avec P2-06 (#24), qui pourra changer la forme de l'espèce et de la classe une fois le SRD importé (P2-02).
+
+**Erreurs propres aux campagnes** : 404 pour un code d'invitation inconnu ; 409 `already_member` (champ `code`) si l'utilisateur est déjà membre, MJ compris.
+
+**Pagination** : `cursor` est opaque pour le client. Il contient la position dans la liste. Les pages sont triées de façon stable (activité la plus récente d'abord pour les campagnes, `updatedAt` changeant quand un joueur arrive ou choisit son personnage).
 
 ## Journal
 
@@ -175,14 +224,15 @@ En développement, chaque requête est journalisée (`GET /health 200 4 ms`), ai
 
 L'API lit les variables d'environnement. Lancée hors Docker, elle charge d'abord le `.env` de la racine du dépôt. Les variables déjà définies ne sont pas remplacées.
 
-| Variable                                            | Rôle                                                       | Par défaut  |
-| --------------------------------------------------- | ---------------------------------------------------------- | ----------- |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Accès à la base                                            | Obligatoire |
-| `DB_HOST`                                           | Hôte de PostgreSQL                                         | `localhost` |
-| `DB_PORT`                                           | Port de PostgreSQL                                         | `5432`      |
-| `API_PORT`                                          | Port d'écoute de l'API                                     | `3000`      |
-| `TRUST_PROXY`                                       | Nombre de proxys devant l'API, pour lire `X-Forwarded-For` | `0`         |
-| `NODE_ENV`                                          | `production` en production                                 | -           |
+| Variable                                            | Rôle                                                       | Par défaut              |
+| --------------------------------------------------- | ---------------------------------------------------------- | ----------------------- |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Accès à la base                                            | Obligatoire             |
+| `DB_HOST`                                           | Hôte de PostgreSQL                                         | `localhost`             |
+| `DB_PORT`                                           | Port de PostgreSQL                                         | `5432`                  |
+| `API_PORT`                                          | Port d'écoute de l'API                                     | `3000`                  |
+| `WEB_URL`                                           | Adresse du web, pour les liens d'invitation                | `http://localhost:5173` |
+| `TRUST_PROXY`                                       | Nombre de proxys devant l'API, pour lire `X-Forwarded-For` | `0`                     |
+| `NODE_ENV`                                          | `production` en production                                 | -                       |
 
 S'il manque une variable obligatoire, l'API refuse de démarrer et nomme toutes celles qui manquent. Dans `docker compose`, `DB_HOST` et `DB_PORT` sont fixés par `compose.yaml` (`db`, `5432`).
 
@@ -190,7 +240,8 @@ S'il manque une variable obligatoire, l'API refuse de démarrer et nomme toutes 
 
 - `synchronize` est toujours désactivé : le schéma ne change que par migration (ADR 0002).
 - L'API joue les migrations en attente à chaque démarrage (`migrationsRun`). Une base neuve est donc prête après `docker compose up`.
-- Les tables `campaigns` et `campaign_members` (clé primaire `campaign_id, user_id`) gardent le rôle de chaque membre ; supprimer une campagne ou un utilisateur supprime ses lignes de `campaign_members`.
+- Les tables `campaigns` et `campaign_members` (clé primaire `campaign_id, user_id`) gardent le rôle de chaque membre ; supprimer une campagne ou un utilisateur supprime ses lignes de `campaign_members`. `campaigns.invitation_code` est unique.
+- La table `characters` appartient à un utilisateur (`owner_id`). `campaign_members.character_id` la référence ; supprimer le personnage le retire de la campagne (`ON DELETE SET NULL`).
 - La table `sessions` référence `users` (`ON DELETE CASCADE`) et a un index unique sur `token_hash`.
 - La table `users` (première migration) a des index uniques sur `lower(username)` et `lower(email)`, car le contrat demande une unicité insensible à la casse. Ces index sont déclarés dans l'entité avec `synchronize: false`, pour que TypeORM ne cherche pas à les supprimer.
 
@@ -208,7 +259,9 @@ pnpm --filter @lanterne/api migration:revert
 
 `pnpm --filter @lanterne/api test` lance Vitest. Les décorateurs de NestJS ont besoin des métadonnées de types, que le compilateur par défaut de Vitest ne produit pas : `vitest.config.ts` passe donc par SWC (`unplugin-swc`).
 
-Les tests (`tests/testApp.ts`) créent l'application avec la même configuration que `main.ts` (`configureApp`), les vrais modules, la vraie limite de débit et le vrai hachage. Seul le stockage change : les services passent par `UserStore`, `SessionStore` et `MembershipStore`, que les tests remplacent par des versions en mémoire (`tests/memoryStores.ts`), avec une horloge qu'ils avancent pour vérifier l'expiration des sessions. Ils tournent donc sans PostgreSQL, y compris dans la CI.
+Les tests (`tests/testApp.ts`) créent l'application avec la même configuration que `main.ts` (`configureApp`), les vrais modules, la vraie limite de débit et le vrai hachage. Seul le stockage change : les services passent par `UserStore`, `SessionStore`, `MembershipStore`, `CampaignStore` et `CharacterStore`, que les tests remplacent par des versions en mémoire (`tests/memoryStores.ts`), avec une horloge qu'ils avancent pour vérifier l'expiration des sessions. Ils tournent donc sans PostgreSQL, y compris dans la CI.
+
+Les réponses sont comparées aux schémas du contrat (`tests/contractShape.ts`, `expectContractShape(body, 'CampaignGmView')`) : un champ manquant ou en trop par rapport au contrat fait échouer le test.
 
 Les versions TypeORM de ces stockages sont vérifiées à la main contre une vraie base. Les tests de l'API contre PostgreSQL en CI viendront avec P2-20 (#37).
 

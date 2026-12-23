@@ -39,3 +39,18 @@ export async function bearerToken(app: INestApplication): Promise<string> {
     .send({ email: ALICE.email, password: ALICE.password });
   return response.body.accessToken as string;
 }
+
+export interface TestUser {
+  id: string;
+  cookie: string;
+}
+
+export async function registerUser(app: INestApplication, username: string): Promise<TestUser> {
+  const response = await request(app.getHttpServer())
+    .post('/api/v1/auth/register')
+    .send({ email: `${username.toLowerCase()}@example.org`, username, password: PASSWORD });
+  if (response.status !== 201) {
+    throw new Error(`Registration of ${username} failed with ${response.status}.`);
+  }
+  return { id: response.body.id as string, cookie: sessionCookie(response) };
+}

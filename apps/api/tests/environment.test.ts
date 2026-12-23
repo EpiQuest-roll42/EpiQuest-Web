@@ -15,6 +15,7 @@ describe('readEnvironment', () => {
       production: false,
       port: 3000,
       trustProxy: 0,
+      webUrl: 'http://localhost:5173',
       database: {
         host: 'localhost',
         port: 5432,
@@ -60,5 +61,15 @@ describe('readEnvironment', () => {
       /TRUST_PROXY.*"yes"/,
     );
     expect(() => readEnvironment({ ...database, TRUST_PROXY: '-1' })).toThrow(/TRUST_PROXY/);
+  });
+
+  it('reads the address of the web application, without its trailing slash', () => {
+    expect(readEnvironment({ ...database, WEB_URL: 'https://lanterne.quest/' }).webUrl).toBe(
+      'https://lanterne.quest',
+    );
+    expect(() => readEnvironment({ ...database, WEB_URL: 'lanterne.quest' })).toThrow(/WEB_URL/);
+    expect(() => readEnvironment({ ...database, WEB_URL: 'ftp://lanterne.quest' })).toThrow(
+      /WEB_URL/,
+    );
   });
 });

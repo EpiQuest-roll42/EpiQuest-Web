@@ -10,19 +10,27 @@ import { Public } from '../src/auth/public.decorator.js';
 import { Session } from '../src/auth/session.entity.js';
 import { SessionStore } from '../src/auth/session.store.js';
 import { CampaignMember } from '../src/campaigns/campaign-member.entity.js';
+import { CampaignStore } from '../src/campaigns/campaign.store.js';
+import { CampaignsModule } from '../src/campaigns/campaigns.module.js';
+import { Character } from '../src/characters/character.entity.js';
+import { CharacterStore } from '../src/characters/character.store.js';
 import { MembershipStore } from '../src/campaigns/membership.store.js';
 import { Clock } from '../src/common/clock.js';
 import { RateLimitModule } from '../src/common/rate-limit.module.js';
+import { ConfigModule } from '../src/config/config.module.js';
 import { HealthController } from '../src/health/health.controller.js';
 import { PermissionsModule } from '../src/permissions/permissions.module.js';
 import { User } from '../src/users/user.entity.js';
 import { UserStore } from '../src/users/user.store.js';
 import {
   FakeClock,
-  MemoryMembershipStore,
+  MemoryCampaignStore,
+  MemoryCharacterStore,
   MemorySessionStore,
   MemoryUserStore,
 } from './memoryStores.js';
+
+export const TEST_WEB_URL = 'https://lanterne.test';
 
 @Public()
 @Controller('failing')
@@ -45,7 +53,9 @@ export interface TestApp {
   readonly clock: FakeClock;
   readonly users: MemoryUserStore;
   readonly sessions: MemorySessionStore;
-  readonly memberships: MemoryMembershipStore;
+  readonly memberships: MemoryCampaignStore;
+  readonly campaigns: MemoryCampaignStore;
+  readonly characters: MemoryCharacterStore;
 }
 
 export async function createTestContext(options: TestAppOptions = {}): Promise<TestApp> {
@@ -57,10 +67,18 @@ export async function createTestContext(options: TestAppOptions = {}): Promise<T
   const clock = new FakeClock();
   const users = new MemoryUserStore(clock);
   const sessions = new MemorySessionStore(users);
-  const memberships = new MemoryMembershipStore();
+  const characters = new MemoryCharacterStore();
+  const campaigns = new MemoryCampaignStore(users, characters);
 
   const moduleRef = await Test.createTestingModule({
-    imports: [DiscoveryModule, RateLimitModule, AuthModule, PermissionsModule],
+    imports: [
+      ConfigModule.forRoot({ webUrl: TEST_WEB_URL }),
+      DiscoveryModule,
+      RateLimitModule,
+      AuthModule,
+      PermissionsModule,
+      CampaignsModule,
+    ],
     controllers: [HealthController, ...(options.controllers ?? [])],
     providers: [{ provide: DataSource, useValue: dataSource }],
   })
@@ -70,8 +88,14 @@ export async function createTestContext(options: TestAppOptions = {}): Promise<T
     .useValue({})
     .overrideProvider(getRepositoryToken(CampaignMember))
     .useValue({})
+    .overrideProvider(getRepositoryToken(Character))
+    .useValue({})
     .overrideProvider(MembershipStore)
-    .useValue(memberships)
+    .useValue(campaigns)
+    .overrideProvider(CampaignStore)
+    .useValue(campaigns)
+    .overrideProvider(CharacterStore)
+    .useValue(characters)
     .overrideProvider(UserStore)
     .useValue(users)
     .overrideProvider(SessionStore)
@@ -86,7 +110,7 @@ export async function createTestContext(options: TestAppOptions = {}): Promise<T
     trustProxy: options.trustProxy ?? 0,
   });
   await app.init();
-  return { app, clock, users, sessions, memberships };
+  return { app, clock, users, sessions, memberships: campaigns, campaigns, characters };
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication> {
